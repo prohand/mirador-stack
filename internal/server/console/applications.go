@@ -108,10 +108,11 @@ func (c *Console) historiqueApplications(ctx context.Context, debut, t time.Time
 		if json.Unmarshal([]byte(etq), &e) != nil {
 			continue
 		}
-		if fin == 0 {
+		enCours := fin == 0
+		if enCours {
 			fin = t.UnixMilli()
 		}
-		par[e["service"]] = append(par[e["service"]], intervalleEtat{deb / 1000, fin / 1000, regle == "ApplicationEnPanne"})
+		par[e["service"]] = append(par[e["service"]], intervalleEtat{d: deb / 1000, f: fin / 1000, panne: regle == "ApplicationEnPanne", enCours: enCours})
 	}
 	c.lectureIncomplete(rows.Err(), "historiqueApplications")
 	return par

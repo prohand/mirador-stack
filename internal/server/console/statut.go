@@ -180,6 +180,26 @@ func (c *Console) servirStatut(w http.ResponseWriter, r *http.Request) {
 type intervalleEtat struct {
 	d, f  int64 // secondes
 	panne bool
+	// enCours : l'alerte n'est pas fermée (f vaut alors l'heure actuelle).
+	enCours bool
+}
+
+// etatInconnu : ni mesure récente, ni alerte en cours (page de statut).
+const etatInconnu = -1
+
+// etatParAlertes : état d'une application d'après ses alertes en cours, quand
+// son état n'est pas lisible dans les mesures.
+func etatParAlertes(ivs []intervalleEtat) int {
+	etat := etatInconnu
+	for _, iv := range ivs {
+		switch {
+		case iv.enCours && iv.panne:
+			return servicesmetier.Panne
+		case iv.enCours:
+			etat = servicesmetier.Degrade
+		}
+	}
+	return etat
 }
 
 func (c *Console) donneesStatut(ctx context.Context, reg ReglagesStatut, t time.Time, l i18n.Langue) donneesStatut {
@@ -207,10 +227,12 @@ func (c *Console) donneesStatut(ctx context.Context, reg ReglagesStatut, t time.
 			noms = append(noms, n)
 		}
 	}
-	// État actuel : série écrite chaque minute par le serveur (§ 50).
+	// État actuel : série écrite chaque minute par le serveur (§ 50). Lue sur
+	// 15 min : un redémarrage ou une mise à jour ne fait pas passer la page
+	// par « État inconnu ».
 	etats := map[string]int{}
 	if c.lecteur != nil {
-		if ech, err := c.instant(ctx, `max by (service) (mirador_service_etat)`, t); err == nil {
+		if ech, err := c.instant(ctx, `max by (service) (last_over_time(mirador_service_etat[15m]))`, t); err == nil {
 			for _, e := range ech {
 				if !math.IsNaN(e.Valeur) {
 					etats[e.Etiquettes.Get("service")] = int(e.Valeur)
@@ -225,10 +247,16 @@ func (c *Console) donneesStatut(ctx context.Context, reg ReglagesStatut, t time.
 	d.Debut = i18n.Tf(l, "il y a %d jours", joursStatut)
 	parApp := c.historiqueApplications(ctx, j0, t)
 	nbPanne, nbDegrade := 0, 0
-	var touchees []string
+	var touchees, inconnues []string
 	for _, n := range noms {
 		a := appStatut{Nom: n}
-		switch etats[n] {
+		// Mesure absente ou illisible : l'alerte en cours fait foi ; sans elle,
+		// on ne sait pas, et on ne dit pas « Fonctionne ».
+		etat, lu := etats[n]
+		if !lu {
+			etat = etatParAlertes(parApp[n])
+		}
+		switch etat {
 		case servicesmetier.Panne:
 			a.Texte, a.Classe = i18n.T(l, "En panne"), "k"
 			nbPanne++
@@ -237,6 +265,9 @@ func (c *Console) donneesStatut(ctx context.Context, reg ReglagesStatut, t time.
 			a.Texte, a.Classe = i18n.T(l, "Perturbé"), "a"
 			nbDegrade++
 			touchees = append(touchees, n)
+		case etatInconnu:
+			a.Texte, a.Classe = i18n.T(l, "État inconnu"), "n"
+			inconnues = append(inconnues, n)
 		default:
 			a.Texte, a.Classe = i18n.T(l, "Fonctionne"), ""
 		}
@@ -283,6 +314,10 @@ func (c *Console) donneesStatut(ctx context.Context, reg ReglagesStatut, t time.
 	switch {
 	case len(noms) == 0:
 		d.Bandeau, d.ClasseBand = i18n.T(l, "Aucun service à afficher pour le moment."), "n"
+	case len(inconnues) == len(noms):
+		d.Bandeau, d.ClasseBand = i18n.T(l, "État des services inconnu pour le moment"), "n"
+	case nbPanne+nbDegrade == 0 && len(inconnues) > 0:
+		d.Bandeau, d.ClasseBand = i18n.Tf(l, "Aucune panne connue · état inconnu : %s", strings.Join(inconnues, ", ")), "n"
 	case nbPanne+nbDegrade == 0:
 		d.Bandeau, d.ClasseBand = i18n.T(l, "Tous les services fonctionnent"), ""
 	case len(touchees) == 1 && nbPanne == 1:
@@ -319,7 +354,11 @@ func (c *Console) donneesStatut(ctx context.Context, reg ReglagesStatut, t time.
 				x.Quand = i18n.Tf(l, "depuis %s", deb.Format(dateHeure))
 			} else {
 				fin := time.Unix(iv.f, 0).In(loc)
-				x.Quand = deb.Format(dateHeure) + " → " + fin.Format("15:04") + " (" + arretL(iv.f-iv.d) + ")"
+				formatFin := "15:04"
+				if !memeJour(deb, fin) {
+					formatFin = dateHeure // finie un autre jour : sa date aussi
+				}
+				x.Quand = deb.Format(dateHeure) + " → " + fin.Format(formatFin) + " (" + arretL(iv.f-iv.d) + ")"
 			}
 			incs = append(incs, x)
 		}

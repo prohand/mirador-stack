@@ -1748,6 +1748,7 @@
   "État de Mirador pour Home Assistant, Gladys ou un script : lecture seule, avec un jeton": "Mirador status for Home Assistant, Gladys or a script: read-only, with a token",
   "État des grappes RAID logiciel (mdadm) : alerte si un disque manque.": "State of software RAID arrays (mdadm): alert if a disk is missing.",
   "État des pools ZFS : alerte si un pool n'est plus ONLINE.": "State of ZFS pools: alert if a pool is no longer ONLINE.",
+  "État inconnu": "Unknown state",
   "états": "states",
   "Éteindre": "Turn off",
   "Éteint : Mirador ne lit plus CrowdSec, son onglet disparaît et plus aucune alerte ne part. Connexion et historique restent. CrowdSec, lui, continue de protéger vos machines.": "Off: Mirador no longer reads CrowdSec, its tab disappears and no alert is sent. Connection and history are kept. CrowdSec itself keeps protecting your machines.",

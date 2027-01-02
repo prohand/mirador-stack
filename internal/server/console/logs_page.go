@@ -630,7 +630,12 @@ func (c *Console) pageLogs(q *req) {
 	d.Exclure, d.Sans = v.Get("exclure"), v["sans"]
 	if f.Perso {
 		loc := fuseau.Load()
-		d.PeriodePerso = time.UnixMilli(f.Debut).In(loc).Format("02/01 15:04") + " → " + time.UnixMilli(f.Fin).In(loc).Format("15:04")
+		debut, fin := time.UnixMilli(f.Debut).In(loc), time.UnixMilli(f.Fin).In(loc)
+		format := "15:04"
+		if !memeJour(debut, fin) {
+			format = "02/01 15:04" // finie un autre jour : sa date aussi
+		}
+		d.PeriodePerso = debut.Format("02/01 15:04") + " → " + fin.Format(format)
 	}
 	// Filtres et valeurs proposées.
 	var machines []string

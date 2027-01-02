@@ -16,7 +16,7 @@ section { background: var(--carte); border: 1px solid var(--bord); border-radius
 .app { padding: 12px 0; border-bottom: 1px solid var(--bord); } .app:last-child { border-bottom: 0; }
 .tete { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .etat { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 600; background: var(--ok-f); color: var(--ok-t); white-space: nowrap; }
-.etat.a { background: var(--a-f); color: var(--a-t); } .etat.k { background: var(--k-f); color: var(--k-t); }
+.etat.a { background: var(--a-f); color: var(--a-t); } .etat.k { background: var(--k-f); color: var(--k-t); } .etat.n { background: var(--fond); color: var(--doux); }
 .jours { display: grid; grid-template-columns: repeat(90, 1fr); gap: 2px; height: 30px; }
 .jours i { display: block; border-radius: 2px; background: var(--ok); }
 .jours i.a { background: var(--a); } .jours i.k { background: var(--k); } .jours i.n { background: var(--n); }
