@@ -243,6 +243,15 @@ func (c *Console) oublierLecteurs(ctx context.Context, cle string, t time.Time) 
 	c.ecrireLecteurs(ctx, t)
 }
 
+// versionDite : version à montrer. Jusqu'à 2, elle est seulement devinée
+// (versionScript) : rien n'est écrit.
+func versionDite(v int) int {
+	if v <= versionNecessaire {
+		return 0
+	}
+	return v
+}
+
 // lecteurVu : une ligne de « Qui lit la liste ».
 type lecteurVu struct {
 	Cle, Nom, IP  string
@@ -251,6 +260,7 @@ type lecteurVu struct {
 	Paquets       int  // bloqués sur 7 jours
 	Compte        bool // le script envoie son compte
 	Ancien        bool // script à remettre à jour
+	Version       int  // du script, si c'est lui qui l'a dite ; 0 sinon
 	Script        bool // mirador-blocage ; sinon autre lecteur (OPNsense…)
 	Jours         []barreJour
 }
@@ -262,7 +272,8 @@ func (c *Console) lecteursVus(ctx context.Context, machines []adresseConnue, t t
 	for k, x := range c.chargerLecteurs(ctx, t) {
 		v := lecteurVu{Cle: k, Nom: x.Nom, IP: x.IP, Le: x.Le, Essai: !x.habituel(), Retard: x.retard(t, c.lecteursBlocage.demarre),
 			Paquets: int(x.semaine(t)), Compte: x.Nom != "", Script: x.Nom != "" || x.Version > 0,
-			Ancien: x.habituel() && x.Version > 0 && x.Version < versionNecessaire, Jours: barresJours(x.Paquets, t)}
+			Version: versionDite(x.Version),
+			Ancien:  x.habituel() && x.Version > 0 && x.Version < versionNecessaire, Jours: barresJours(x.Paquets, t)}
 		if a, err := netip.ParseAddr(x.IP); err == nil && v.Nom == "" {
 			var noms []string
 			for _, m := range machines {

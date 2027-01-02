@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	scriptblocage "mirador-stack/deploy/blocage"
 )
 
 // bancScript : le vrai script mirador-blocage et le vrai curl, avec de faux
@@ -29,7 +31,7 @@ func nouveauBancScript(t *testing.T) *bancScript {
 		}
 	}
 	b := &bancScript{t, t.TempDir()}
-	s := string(statiques["/static/mirador-blocage.sh"].brut)
+	s := string(scriptblocage.Script)
 	for _, x := range [][2]string{
 		{"FICHIER_URL=/etc/mirador-blocage.url", "FICHIER_URL=" + b.d + "/url"},
 		{"BINAIRE=/usr/local/sbin/mirador-blocage", "BINAIRE=" + b.d + "/mirador-blocage"},
@@ -44,7 +46,7 @@ func nouveauBancScript(t *testing.T) *bancScript {
 	b.ecrire("bin/id", "#!/bin/sh\necho 0\n")
 	b.ecrire("bin/sleep", "#!/bin/sh\nexit 0\n")
 	b.ecrire("bin/systemctl", "#!/bin/sh\nexit 0\n")
-	b.ecrire("bin/nft", "#!/bin/sh\n[ \"$1\" = -f ] && cp \"$2\" "+b.d+"/regles\nexit 0\n")
+	b.ecrire("bin/nft", "#!/bin/sh\n[ \"$1\" = -f ] && /bin/cp \"$2\" "+b.d+"/regles\nexit 0\n")
 	return b
 }
 

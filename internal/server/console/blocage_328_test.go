@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	scriptblocage "mirador-stack/deploy/blocage"
 	"mirador-stack/internal/server/base"
 	"mirador-stack/internal/server/fluxbloques"
 	"mirador-stack/internal/server/geoip"
@@ -116,7 +117,7 @@ func TestVersionScriptBlocage(t *testing.T) {
 			t.Errorf("%+v : %d", x, v)
 		}
 	}
-	m := regexp.MustCompile(`(?m)^VERSION=(\d+)`).FindSubmatch(statiques["/static/mirador-blocage.sh"].brut)
+	m := regexp.MustCompile(`(?m)^VERSION=(\d+)`).FindSubmatch(scriptblocage.Script)
 	if m == nil {
 		t.Fatal("version absente du script")
 	}

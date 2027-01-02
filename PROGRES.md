@@ -350,14 +350,21 @@
 - **Mesures** : rien de plus pour l'agent ni pour le serveur (mesurés avec le § 614).
 - **À mettre à jour** : le serveur ; les agents pour le diagnostic.
 
+## Le script `mirador-blocage` se met à jour seul (SPEC § 616) **[À valider]**
+
+- À partir de la version 6, le script arrive avec l'agent signé ; l'assistant root le pose, le script l'essaie puis se remplace. S'il échoue, l'ancien reste.
+- La version du script est écrite dans « Qui lit la liste ». Aide en anglais complétée (thèmes, « État inconnu », sonde renommée).
+- **Mesures** : agent, 10 Ko de plus sur 16 Mo ; assistant root, 10 Ko lus toutes les 15 min, 10 Ko écrits par nouvelle version ; script, 50 ms par lecture au lieu de 40 (hors réseau). Serveur : rien de plus.
+- **À mettre à jour** : le serveur, les agents, puis le script une dernière fois à la main sur chaque VPS (« Comment l'utiliser »).
+
 ## Prochaine étape
 
 Mise à jour le 02/01. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563), 0.58.0 (30/12, SPEC § 564 à 566), 0.59.0 (31/12, SPEC § 567 à 581), 0.60.0 (01/01, SPEC § 582 à 597), 0.60.1 (01/01, SPEC § 598), 0.61.0 (01/01, SPEC § 599 à 605), 0.62.0 (01/01, SPEC § 606), 0.63.0 (01/01, SPEC § 607 et 608) et 0.64.0 (01/01, SPEC § 609). Le détail des versions est dans les Releases GitHub.
 - **Nouvelle clé de signature** : les 25 machines du parc ont la nouvelle clé (01/01). La première clé reste en service jusqu'à l'étape 5 du § 577 (automne 2027), pas encore demandée.
-- **À publier** : SPEC § 610 à 615.
-- **À valider** : SPEC § 582 à 598, § 610 à 615. § 491 à 581 sont validés le 31/12, § 599 à 609 le 01/01.
+- **À publier** : SPEC § 616. 0.65.0 publiée le 02/01 (SPEC § 610 à 615).
+- **À valider** : SPEC § 582 à 598, § 610 à 616. § 491 à 581 sont validés le 31/12, § 599 à 609 le 01/01.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.

@@ -23,6 +23,7 @@ import (
 	"sync"
 	"time"
 
+	scriptblocage "mirador-stack/deploy/blocage"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/geoip"
 	"mirador-stack/internal/server/web"
@@ -540,14 +541,9 @@ func (c *Console) ServirBlocage(w http.ResponseWriter, r *http.Request) {
 	}
 	nom := strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, "/api/agent"), "/blocklist/")
 	if nom == "install.sh" {
-		s := statiques["/static/mirador-blocage.sh"]
-		if s == nil {
-			http.NotFound(w, r)
-			return
-		}
 		w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
 		w.Header().Set("Content-Disposition", `attachment; filename="mirador-blocage.sh"`)
-		_, _ = w.Write(s.brut)
+		_, _ = w.Write(scriptblocage.Script)
 		return
 	}
 	jeton, ok := strings.CutSuffix(nom, ".txt")

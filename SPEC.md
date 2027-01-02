@@ -2194,3 +2194,35 @@ Relecture des zones pas vues au § 614 : 36 défauts, tous corrigés. Les correc
 - Diagnostic de l'agent : Ko et Mo ; le conseil pour le proxy donne le vrai port.
 
 **Choix** : le bouton « Enregistrer » caché en tête du formulaire, plutôt que de déplacer les autres boutons : rien ne change à l'écran. **Limites** : une version créée en brouillon puis publiée à la main ne prend pas `latest` ; une configuration d'agents abîmée en base ne se répare pas depuis l'interface (jamais vu). **Menaces** : deux pièges de moins (réglages remis par défaut par erreur, mot de passe cru changé) ; la CI lit l'état des passages précédents (`actions: read`), rien de plus. **Coût** : une lecture de plus par passage de CI sur `main` ; rien pour l'agent ni pour le serveur. **Tests** : `TestEntreeEnregistre`, `TestMotDePasseAvecEntree`, `TestFiltresGardes`, `TestCrowdsecRelecture`, `TestSchemaPubliqueDansSousReseau`, `TestSchemaPhysiqueSiteEtExports`, `TestSchemaIpamIllisible`, `TestAuditFiltreCommeEtiquette` et les autres de `relecture2_test.go` et `relecture3_test.go`, vus en échec sans les corrections ; touche Entrée essayée dans un navigateur.
+
+## 616. Le script `mirador-blocage` se met à jour seul (demande du 02/01) **[À valider]**
+
+Jusqu'ici, chaque nouvelle version du script était à relancer à la main sur chaque VPS. À partir de la version 6, elle arrive avec l'agent.
+
+- **Le script est dans l'agent.** Un seul fichier source (`deploy/blocage`), embarqué dans le serveur (installation) et dans l'agent. Il est donc couvert par la signature de l'agent.
+- **L'assistant root le pose.** Une fois l'assistant à jour (signature vérifiée par root), il écrit le script de son propre binaire dans `/usr/local/lib/mirador-agent/mirador-blocage.sh`. Seulement si `mirador-blocage` est déjà installé : il n'installe jamais le blocage lui-même.
+- **Le script vient le prendre.** À sa lecture suivante (15 min), si la version posée est plus grande que la sienne, il l'essaie : c'est elle qui lit et applique la liste. Si elle réussit, elle le remplace. Sinon il garde la sienne, applique la liste et le dit dans le journal.
+- **Rien d'autre ne bouge** : adresse de lecture, minuterie, table nftables.
+- **« Qui lit la liste »** montre la version du script de chaque VPS, à partir de la version 3.
+- Aide en anglais complétée au passage : thèmes, « État inconnu », sonde renommée.
+
+**Choix**
+- Le script ne vient jamais du serveur. Il tourne en root : un serveur piraté aurait pu faire lancer ce qu'il veut sur tous les VPS.
+- C'est le script qui se remplace, pas l'assistant : l'assistant ne peut écrire que dans son dossier, et cela reste ainsi.
+- Jamais de retour à une version plus ancienne.
+
+**Limites**
+- Le script en place est à relancer à la main une dernière fois : les versions 5 et plus anciennes ne savent pas regarder ce dossier.
+- Sans agent, ou avec `MIRADOR_MAJ_AUTO=non` ou `MIRADOR_MAJ_RACINE=non` : toujours à la main.
+- Si une nouvelle version change la minuterie ou le service, il faudra relancer l'installation : seul le script est remplacé.
+- Une version qui échoue est réessayée à chaque lecture, jusqu'à la suivante. Serveur injoignable pendant l'essai : les deux versions font leurs cinq essais (4 à 5 min en tout), puis le service se met en échec comme avant.
+
+**Menaces**
+- Fichier posé par un autre que root : le dossier et le fichier doivent être à root, sans lien et sans droit d'écriture pour le groupe ni les autres ; sinon il est ignoré et le journal le dit.
+- Fichier changé entre le contrôle et la pose : le script travaille sur sa propre copie ; ce qui est essayé est ce qui est installé.
+- Coupure pendant la pose : écriture à côté puis renommage, jamais de script à moitié écrit.
+- L'agent, sans root, ne peut ni écrire ce fichier ni choisir son contenu. Aucun port, aucune commande venue du serveur.
+
+**Coût** : 10 Ko de plus dans l'agent et sur le disque des VPS concernés ; l'assistant lit ces 10 Ko toutes les 15 min et n'écrit que si le contenu change ; aucune connexion de plus ; aucune migration.
+
+**Tests** : `TestScriptBlocageSeMetAJour` (le vrai script : version plus récente, égale, plus ancienne, abîmée, en échec, modifiable par d'autres, lien, disque plein), `TestPoserScriptBlocage`. Essai complet dans un conteneur : vrai assistant root, vrais chemins et vrai nftables, de la version 5 à la 6.

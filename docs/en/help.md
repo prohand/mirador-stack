@@ -190,7 +190,8 @@ Settings › Status page, where you choose its title and tick the applications t
 
 For each application, it shows:
 
-- Its current state: “Operational”, “Degraded” or “Down”.
+- Its current state: “Operational”, “Degraded” or “Down”; “Unknown state” if Mirador has had no measurement for
+  15 minutes and no current alert for it.
 - Its uptime over 90 days, with one bar per day.
 - The incidents of the last 14 days.
 
@@ -2027,8 +2028,8 @@ Alerts use the full name. Where the machine is already shown (per-machine view, 
 #### Edit, rename, pause
 
 You'll find the “Edit” link on the Probes page, in the machine's “Probes” block and on the probe's own page. If you
-rename a probe, the new name follows in the applications and labels, but the metrics history starts again from zero
-under that name.
+rename a probe, the new name follows in the applications, labels, silences, maintenances and its uptime goal, but the
+metrics history starts again from zero under that name.
 
 Before doing maintenance, click “⏸ Pause” on the probe's page or on the Probes page. The probe is kept, with no
 tests and no alerts, until you click “▶ Resume”.
@@ -2737,7 +2738,16 @@ reports a failure. The previous list stays in place. The same goes when a proxy 
 page, redirect or empty reply. A script from Mirador 0.64.0 or older still takes an empty reply for an empty list: reinstall
 it if a proxy can answer that way.
 
-“Who reads the list” gives the last read and the number of packets blocked by each VPS. An alert goes out when a
+**Updating the script.** From version 6, it updates itself on the VPSs where the agent is installed:
+
+- The new version comes with the agent, whose signature has been checked. It never comes from the server.
+- The script tries it before replacing itself. If the trial fails, it keeps its version and goes on blocking.
+- Allow up to an hour after the agent update.
+
+An older script has to be reinstalled one last time: **How to use it**, at the bottom of the page. Without the agent, or if
+automatic updates of the agent or the root helper are off on that VPS, you still reinstall it by hand.
+
+“Who reads the list” gives the last read and the number of packets blocked by each VPS, along with the script version. An alert goes out when a
 usual reader stops reading. “old script” tells you to update it on that VPS.
 
 #### Read the blocklist figures
