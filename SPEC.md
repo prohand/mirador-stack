@@ -2352,5 +2352,5 @@ Retour du 02/01, avec une capture, sur la 0.67.0 (§ 622).
 - **Défaut** : dans Alertes, les titres « Alerte », « 6 dernières heures », « Depuis » s'écrivaient une seconde fois, coupés, derrière le nom de la machine. Ce sont les titres sans hauteur de chaque groupe, gardés pour les lecteurs d'écran. Le réglage des tableaux du thème passait devant.
 - **Correction** : ce réglage n'a plus de priorité (`:where`), un tableau qui a ses propres titres garde les siens.
 - **Cherché ailleurs** : 78 pages comparées, élément par élément, entre « Classique » et « Leazone » à 390, 768, 1024 et 1400 px. Seules les deux vues des alertes étaient touchées. Les huit autres thèmes n'ont pas le défaut.
-- **Aussi** : titres de colonnes un peu plus petits sur tablette ; coins arrondis de la ligne de titres des alertes.
-- **Coût, menaces** : style seulement. **Test** : `TestTitresCachesDesGroupesAlertes`.
+- **Aussi** : titres de colonnes un peu plus petits sur tablette ; coins arrondis de la ligne de titres des alertes. Un tableau de bord avait deux icônes devant son titre (la sienne et celle de la page), dans les neuf thèmes : il garde la sienne.
+- **Coût, menaces** : rien de nouveau. **Tests** : `TestTitresCachesDesGroupesAlertes`, `TestIconeDevantLeTitre`.

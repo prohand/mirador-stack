@@ -43,6 +43,11 @@ func TestIconeDevantLeTitre(t *testing.T) {
 	if got := string(poserIconePage([]byte("<p>sans titre</p>"), "logs")); got != "<p>sans titre</p>" {
 		t.Errorf("page sans titre modifiée : %s", got)
 	}
+	// Un tableau de bord qui a son icône garde la sienne, sans une deuxième (SPEC § 623).
+	_, corps, _ := b.get(c, "/dashboards/serveurs-linux")
+	if !strings.Contains(corps, `class="titre-icone grand"`) || strings.Contains(corps, `class="ic-page"`) {
+		t.Error("tableau de bord : une seule icône attendue, la sienne")
+	}
 	if got := iconePage("connexion", Page{}); got != "" {
 		t.Errorf("connexion : icône « %s », aucune attendue", got)
 	}

@@ -397,7 +397,8 @@
 ## Thème « Leazone » : titres par-dessus les alertes (SPEC § 623) **[À valider]**
 
 - Alertes : les titres de colonnes ne s'écrivent plus en double derrière le nom de la machine.
-- Style seulement, aucune mesure à refaire. **À mettre à jour** : le serveur seulement.
+- Tableaux de bord : une seule icône devant le titre.
+- Affichage seulement, aucune mesure à refaire. **À mettre à jour** : le serveur seulement.
 
 ## Prochaine étape
 
