@@ -246,7 +246,9 @@ func Tourner(ctx context.Context, cfg config.UniFi, envoyer func(*metrics.Batch)
 		}
 		up := 1.0
 		if err != nil {
-			up = 0
+			if _, partiel := errors.AsType[*sitesEnErreur](err); !partiel {
+				up = 0
+			}
 			if err.Error() != dernier && journal != nil {
 				journal.Warn("UniFi : relevé en échec", "controleur", cfg.Adresse, "erreur", err)
 			}
@@ -290,6 +292,9 @@ func (c *Client) Releve(ctx context.Context, b *metrics.Batch) error {
 		}
 		debut := b.Len()
 		err := c.lireSites(ctxR, b)
+		if _, partiel := errors.AsType[*sitesEnErreur](err); partiel {
+			return err // les autres sites sont dans le lot
+		}
 		if err != nil {
 			// Rien de ce relevé ne reste dans le lot : un essai refait
 			// après une reconnexion n'ajoute rien en double, et un relevé
@@ -307,6 +312,9 @@ func (c *Client) Releve(ctx context.Context, b *metrics.Batch) error {
 // lireSites : sites lus et ajoutés au lot un par un (SPEC § 181, revue
 // du 10/12 : avant, tous les sites étaient gardés en mémoire avant d'être
 // écrits) ; 50 sites au plus, maxPointsReleve points au plus.
+//
+// Un site en erreur (retiré depuis, droits manquants) est sauté et nommé
+// dans l'erreur : avant, il faisait perdre tous les autres (SPEC § 625).
 func (c *Client) lireSites(ctx context.Context, b *metrics.Batch) error {
 	sites := c.cfg.Sites
 	if len(sites) == 0 {
@@ -322,18 +330,42 @@ func (c *Client) lireSites(ctx context.Context, b *metrics.Batch) error {
 		sites = sites[:maxSites]
 	}
 	plafond := b.Len() + maxPointsReleve
+	rates, lus := &sitesEnErreur{}, 0
 	for _, s := range sites {
 		d, err := c.LireSite(ctx, s)
 		if err != nil {
-			return err
+			rates.noms = append(rates.noms, s)
+			if rates.err == nil || errors.Is(err, errSession) {
+				rates.err = err
+			}
+			continue
 		}
+		lus++
 		d.Connus = c.connusDe(ctx, s, time.Now())
 		if !ajouter(b, s, d, plafond) {
-			return nil // lot plein : sites suivants ignorés
+			break // lot plein : sites suivants ignorés
 		}
 	}
-	return nil
+	switch {
+	case len(rates.noms) == 0:
+		return nil
+	case lus == 0: // session refusée partout : elle a expiré (voir Releve)
+		return rates.err
+	}
+	return rates
 }
+
+// sitesEnErreur : sites qui n'ont pas pu être lus, les autres l'ont été.
+type sitesEnErreur struct {
+	noms []string
+	err  error // la première
+}
+
+func (e *sitesEnErreur) Error() string {
+	return "site(s) pas lu(s) : " + strings.Join(e.noms, ", ") + " (" + e.err.Error() + "), les autres le sont"
+}
+
+func (e *sitesEnErreur) Unwrap() error { return e.err }
 
 type erreurTexte string
 
