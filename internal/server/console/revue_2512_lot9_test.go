@@ -23,6 +23,8 @@ import (
 // l'heure avancent à la main (avancer).
 const fauxNavigateur = `
 "use strict";
+// pageRetenue (01-base.js) : boîte ouverte ou formulaire en attente.
+var retenue = false, pageRetenue = function () { return retenue; };
 var heure = 1750000000000, file = [], numero = 0;
 Date.now = function () { return heure; };
 var setTimeout = function (f, ms) { file.push({ n: ++numero, le: heure + (ms || 0), f: f }); return numero; };
@@ -285,7 +287,9 @@ saisir(ailleurs, "10.0.0.1");
 await passer(); exiger(remplaces === 2, "champ rempli hors du bloc : le bloc avance encore");
 saisir(ancien, "nas");
 await passer(); exiger(remplaces === 2 && demandes === 2, "champ rempli dans le bloc : pas remplacé");
-saisir(ancien, ""); fini = true;
+saisir(ancien, ""); retenue = true;
+await passer(); exiger(remplaces === 2 && demandes === 2, "code 2FA demandé : pas remplacé");
+retenue = false; fini = true;
 await passer(); exiger(recharge === 0, "étape finie, champ rempli ailleurs : la page n'est pas rechargée");
 exiger(notes.length && /terminé/.test(notes[0].textContent), "la fin est dite");
 saisir(ailleurs, "");
@@ -322,6 +326,11 @@ exiger(zone.innerHTML === "tout", "réponse dépassée jetée"); exiger(champ.va
 avancer(400); demandes[1].repondre("lignes pare feu"); await tours();
 exiger(zone.innerHTML === "lignes pare feu" && zone.className === "neuve" && evenements === 1, "zone remplacée, scripts prévenus");
 exiger(adresses.join() === "/rules?q=pare+feu", "adresse : " + adresses);
+// Formulaire en attente (code 2FA, serveur absent) : la liste change après.
+taper("nas"); avancer(400); retenue = true; demandes[2].repondre("lignes nas"); await tours();
+exiger(zone.innerHTML === "lignes pare feu", "formulaire en attente : rien ne bouge");
+retenue = false; avancer(1000); demandes[3].repondre("lignes nas"); await tours();
+exiger(zone.innerHTML === "lignes nas", "puis la liste vient : " + zone.innerHTML);
 taper("pare feu "); avancer(400); taper("pare feu"); avancer(400);
 // Entrée : tout de suite, sans envoyer le formulaire.
 champ.value = "dns"; var e = document.emettre("keydown", { key: "Enter", target: champ });
