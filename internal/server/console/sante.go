@@ -558,7 +558,9 @@ func (c *Console) ligneCertificats(ctx context.Context, t time.Time) ligneSante 
 			r := time.Unix(k.Etat.Fin, 0).Sub(t)
 			renouveler, _, limite := certsyslog.Delais(k.Etat.Certificat)
 			if reste = min(reste, r); r <= limite && rouge == "" {
-				rouge = "expire dans " + resteCertificat(r)
+				if rouge = "expire dans " + resteCertificat(r); r <= 0 {
+					rouge = "certificat expiré"
+				}
 			}
 			orange = orange || r <= renouveler
 		}
@@ -574,7 +576,11 @@ func (c *Console) ligneCertificats(ctx context.Context, t time.Time) ligneSante 
 		l.Etat = "attention"
 	}
 	if reste != math.MaxInt64 {
-		l.Chiffres = append(l.Chiffres, chiffreSante{resteCertificat(reste), "expire dans"})
+		k := chiffreSante{resteCertificat(reste), "expire dans"}
+		if reste <= 0 {
+			k = chiffreSante{"expiré", "certificat"}
+		}
+		l.Chiffres = append(l.Chiffres, k)
 	}
 	return l
 }

@@ -55,6 +55,7 @@ type caseCertificat struct {
 	Lien    string // page où le voir (retour du 26/11 : « Voir » menait à /probes)
 	Classe  string // ok, attention, erreur
 	Connu   bool
+	Expire  bool // déjà passé : Jours dit depuis combien de jours
 }
 
 // siteApercu : pastilles d'un site (« Le parc d'un coup d'œil »).
@@ -165,8 +166,16 @@ func (c *Console) regarderAccueilL(ctx context.Context, lg i18n.Langue, d *donne
 			Texte: noms(disques), Lien: lien, Action: tr("Voir")})
 	}
 	if r.Cert.Connu && r.Cert.Classe != "ok" {
-		add(aRegarder{Classe: r.Cert.Classe, Icone: "cadenas", Puce: "orange", Court: tr("certificat"), Titre: trf("Certificat bientôt expiré : %s", r.Cert.Nom),
-			Texte: trf("expire dans %d j", r.Cert.Jours) + texteSi(r.Cert.Machine != "", " · "+r.Cert.Machine), Lien: r.Cert.Lien, Action: tr("Voir")})
+		x := aRegarder{Classe: r.Cert.Classe, Icone: "cadenas", Puce: "orange", Court: tr("certificat"), Titre: trf("Certificat bientôt expiré : %s", r.Cert.Nom),
+			Texte: trf("expire dans %d j", r.Cert.Jours), Lien: r.Cert.Lien, Action: tr("Voir")}
+		if r.Cert.Expire {
+			x.Puce, x.Titre, x.Texte = "rouge", trf("Certificat expiré : %s", r.Cert.Nom), trf("expiré depuis %d j", r.Cert.Jours)
+			if r.Cert.Jours == 0 {
+				x.Texte = tr("expiré depuis moins d'un jour")
+			}
+		}
+		x.Texte += texteSi(r.Cert.Machine != "", " · "+r.Cert.Machine)
+		add(x)
 	}
 	if nbSecu > 0 {
 		add(aRegarder{Classe: "attention", Icone: "securite", Puce: "orange", Court: tr("paquets de sécurité"), Titre: trf("%d paquet(s) de sécurité à installer", nbSecu),
@@ -247,6 +256,12 @@ func (c *Console) regarderAccueilL(ctx context.Context, lg i18n.Langue, d *donne
 		add(aRegarder{Classe: "info", Icone: "courrier", Puce: "bleu", Court: tr("aucun canal"), Titre: tr("Aucun canal de notification"),
 			Texte: tr("les alertes ne partent nulle part"), Lien: "/settings/notifications", Action: tr("Configurer")})
 	}
+
+	// Du plus grave au moins grave : le bandeau reprend la première ligne. Un
+	// certificat expiré, ajouté après une tâche en retard, laissait « Tout va
+	// bien » en haut (revue du 02/01).
+	rang := map[string]int{"erreur": 0, "attention": 1, "info": 2}
+	sort.SliceStable(r.Regarder, func(i, j int) bool { return rang[r.Regarder[i].Classe] < rang[r.Regarder[j].Classe] })
 
 	// Bandeau : le plus grave, sinon « tout va bien ».
 	switch {
@@ -566,8 +581,11 @@ func (c *Console) caseCertificat(ctx context.Context, t time.Time) caseCertifica
 	if out.Machine != "" {
 		out.Lien = "/dashboards/certificats-tls?instance=" + url.QueryEscape(out.Machine)
 	}
-	out.Jours = int(math.Floor(time.Unix(int64(min), 0).Sub(t).Hours() / 24))
+	reste := time.Unix(int64(min), 0).Sub(t)
+	out.Jours = int(math.Floor(reste.Hours() / 24))
 	switch {
+	case reste <= 0:
+		out.Classe, out.Expire, out.Jours = "erreur", true, int(-reste.Hours()/24)
 	case out.Jours < 7:
 		out.Classe = "erreur"
 	case out.Jours < 21:

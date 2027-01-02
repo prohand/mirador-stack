@@ -9,7 +9,7 @@
 <div class="mur-compteur{{if $d.Avertissements}} attention{{end}}"><b>{{$d.Avertissements}}</b><span>{{accord $d.Avertissements "avertissement(s)"}}</span></div>
 <div class="mur-compteur {{if and $d.Machines (eq $d.Muettes $d.Machines)}}erreur{{else if $d.Muettes}}attention{{else}}ok{{end}}"><b>{{sub $d.Machines $d.Muettes}}<small> / {{$d.Machines}}</small></b><span>{{t "en ligne"}}</span>{{if $d.Muettes}}<i>{{$d.Muettes}} {{accord $d.Muettes "muette(s)"}}</i>{{end}}</div>
 {{with $d.R.Sondes}}{{if .Total}}<div class="mur-compteur {{if lt .OK .Total}}erreur{{else}}ok{{end}}"><b>{{.OK}}<small> / {{.Total}}</small></b><span>{{t "sondes OK"}}</span>{{if lt .OK .Total}}<i>{{.Echecs}}</i>{{end}}</div>{{end}}{{end}}
-{{with $d.R.Cert}}{{if .Connu}}<div class="mur-compteur {{.Classe}}"><b>{{.Jours}}<small> {{t "j"}}</small></b><span>{{t "certificat le plus proche"}}</span><i>{{nomFichier .Nom}}</i></div>{{end}}{{end}}
+{{with $d.R.Cert}}{{if .Connu}}<div class="mur-compteur {{.Classe}}"><b>{{if .Expire}}{{t "Expiré"}}{{else}}{{.Jours}}<small> {{t "j"}}</small>{{end}}</b><span>{{t "certificat le plus proche"}}</span><i>{{nomFichier .Nom}}</i></div>{{end}}{{end}}
 </section>
 {{/* État général : le même bandeau que la vue d'ensemble (avant : « Tout va bien » même avec des machines muettes). */}}
 {{if $d.Sites}}<section class="mur-general erreur"><b>{{tf "%d site(s) injoignable(s)" (len $d.Sites)}}</b><span>{{range $i, $s := $d.Sites}}{{if $i}}, {{end}}{{$s.Site}}{{end}}</span></section>
