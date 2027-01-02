@@ -107,6 +107,9 @@ func (c *Console) elementsDuParc(ctx context.Context, parc []ligneParc, t time.T
 			e.Classe, e.Etat, e.Sous = "ma", "Maintenance", "maintenance"
 		case m.Muette:
 			e.Classe, e.Sous = "mu", "muette "+strings.TrimPrefix(depuis(m.VuLe*1000), "il y a ")
+			if m.VuLe == 0 {
+				e.Sous = "jamais vue"
+			}
 		case m.ClasseEtat == "erreur":
 			e.Classe = "cr"
 		case m.ClasseEtat == "attention":

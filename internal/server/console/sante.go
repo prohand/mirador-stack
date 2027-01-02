@@ -625,6 +625,9 @@ func (c *Console) carteCollecteurSante(ctx context.Context, m flotte.InfoMachine
 		// Nom du collecteur dans le texte : le résumé « services à
 		// regarder » en montrait deux identiques (revue du 27/11).
 		l.Etat, l.Alerte = "erreur", m.Nom+" muet : plus de données depuis "+dureeLisible(t.Sub(time.Unix(m.VuLe, 0)))
+		if m.VuLe == 0 {
+			l.Alerte = m.Nom + " : jamais vu, aucune donnée reçue"
+		}
 	}
 	if m.VuLe > 0 {
 		l.Chiffres = append(l.Chiffres, chiffreSante{dureeLisible(t.Sub(time.Unix(m.VuLe, 0))), "dernier envoi"})
