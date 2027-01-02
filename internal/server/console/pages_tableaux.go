@@ -253,6 +253,7 @@ func liensPeriodes(nom string, t *Tableau, vals map[string]string, active string
 type vueVariable struct {
 	Nom, Titre, Valeur string
 	Choix              []string
+	lue                bool // false : requête en échec, liste inconnue
 }
 
 type donneesTableau struct {
@@ -664,7 +665,7 @@ func (c *Console) variables(ctx context.Context, t *Tableau, vals map[string]str
 	var out []vueVariable
 	for _, v := range t.Variables {
 		vv := vueVariable{Nom: v.Nom, Titre: v.Titre, Valeur: vals[v.Nom]}
-		vv.Choix, _ = c.choixVariable(ctx, v, vals, maintenant)
+		vv.Choix, vv.lue = c.choixVariable(ctx, v, vals, maintenant)
 		out = append(out, vv)
 	}
 	return out
@@ -731,8 +732,9 @@ func cleTous(nom string) string { return prefixeTous + nom }
 // completerTous : pour chaque filtre de machines laissé sur « tous », range
 // la liste de ses machines (expression régulière d'égalités). Liste
 // inconnue (requête en échec) : rien, l'ancien =~".*" s'applique.
-func (c *Console) completerTous(ctx context.Context, t *Tableau, vals map[string]string, maintenant time.Time) {
-	for _, v := range t.Variables {
+// lues : listes déjà lues par variables() avec les mêmes valeurs, nil sinon.
+func (c *Console) completerTous(ctx context.Context, t *Tableau, vals map[string]string, maintenant time.Time, lues []vueVariable) {
+	for i, v := range t.Variables {
 		if vals[v.Nom] != "" {
 			continue
 		}
@@ -740,7 +742,14 @@ func (c *Console) completerTous(ctx context.Context, t *Tableau, vals map[string
 		if m == nil || m[2] != "instance" {
 			continue
 		}
-		choix, ok := c.choixVariable(ctx, v, vals, maintenant)
+		var choix []string
+		var ok bool
+		if lues != nil {
+			choix, ok = lues[i].Choix, lues[i].lue // même liste pas relue (SPEC § 625)
+			lues = nil                             // un filtre suivant dépend de celui-ci
+		} else {
+			choix, ok = c.choixVariable(ctx, v, vals, maintenant)
+		}
 		if !ok || len(choix) > tousMachinesMax {
 			continue
 		}
@@ -774,7 +783,7 @@ func (c *Console) pageTableau(q *req) {
 	}
 	ctx := q.r.Context()
 	vis := c.variables(ctx, t, vals, q.t) // avant completerTous : listes affichées sans la clé interne
-	c.completerTous(ctx, t, vals, q.t)
+	c.completerTous(ctx, t, vals, q.t, vis)
 	dt := donneesTableau{T: t, Installe: installe, Periode: periode, Periodes: periodesProposees, Tableaux: c.listeTableaux(),
 		Variables: vis, Rangees: traduireVues(q.l, c.evaluerTableau(ctx, t, vals, periode, d, q.t, nil)),
 		Liens: liensPeriodes(t.Nom, t, vals, periode)}
@@ -796,19 +805,53 @@ const (
 	courbeDansLaPageTaille = 64 << 10 // au-delà : demandée à part (page légère)
 )
 
+// courbesTardives : courbes qui n'étaient pas prêtes dans la page la dernière
+// fois. Sur 3 000 conteneurs sans filtre, la page attendait 300 ms pour rien à
+// chaque ouverture, et le navigateur refaisait le calcul (SPEC § 625) ; elles
+// sont laissées au navigateur pendant 10 minutes.
+type courbesTardives struct {
+	mu     sync.Mutex
+	jusqua map[string]time.Time // adresse de la courbe (filtres et période compris)
+}
+
+const (
+	dureeCourbeTardive = 10 * time.Minute
+	courbesTardivesMax = 200
+)
+
+func (k *courbesTardives) tardive(courbe string, t time.Time) bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return t.Before(k.jusqua[courbe])
+}
+
+func (k *courbesTardives) noter(courbe string, t time.Time) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	maps.DeleteFunc(k.jusqua, func(_ string, fin time.Time) bool { return !t.Before(fin) })
+	if k.jusqua == nil || len(k.jusqua) >= courbesTardivesMax {
+		k.jusqua = map[string]time.Time{}
+	}
+	k.jusqua[courbe] = t.Add(dureeCourbeTardive)
+}
+
 func (c *Console) courbesDansLaPage(q *req, rs []vueRangee, vals map[string]string, d time.Duration) {
 	if c.lecteur == nil || estPrecharge(q.r) {
 		return
 	}
 	var cibles []*vuePanneau
+	premieres := 0
 	for ri := range rs {
 		if rs[ri].Enroulee {
 			continue // rangée repliée : rien n'est dessiné avant ouverture
 		}
 		for pi := range rs[ri].Panneaux {
 			vp := &rs[ri].Panneaux[pi]
-			if vp.P != nil && vp.P.Type == PanneauCourbe && vp.Courbe != "" && len(cibles) < courbesDansLaPageMax {
-				cibles = append(cibles, vp)
+			if vp.P != nil && vp.P.Type == PanneauCourbe && vp.Courbe != "" && premieres < courbesDansLaPageMax {
+				premieres++
+				if !c.courbesTardives.tardive(vp.Courbe, q.t) {
+					cibles = append(cibles, vp)
+				}
 			}
 		}
 	}
@@ -829,6 +872,9 @@ func (c *Console) courbesDansLaPage(q *req, rs []vueRangee, vals map[string]stri
 				return
 			}
 			donnees := c.calculerCourbe(ctx, q, vp.P, vals, d, u.Query())
+			if ctx.Err() != nil && q.r.Context().Err() == nil {
+				c.courbesTardives.noter(vp.Courbe, q.t)
+			}
 			if ctx.Err() != nil || donnees.Erreur != "" {
 				return // trop tard ou en erreur : le navigateur redemandera
 			}
@@ -991,7 +1037,7 @@ func (c *Console) courbeDemandee(q *req) (*Panneau, map[string]string, string, t
 	}
 	vals, periode, d, err := lireFiltres(t, v)
 	if err == nil {
-		c.completerTous(q.r.Context(), t, vals, q.t)
+		c.completerTous(q.r.Context(), t, vals, q.t, nil)
 	}
 	return p, vals, periode, d, err
 }

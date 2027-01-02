@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"html"
 	"net/http/httptest"
 	"slices"
 	"strconv"
@@ -218,5 +219,33 @@ func TestClassementsTWGardes(t *testing.T) {
 	}
 	if len(k.tout) > classementsTWMax {
 		t.Errorf("%d résultats gardés", len(k.tout))
+	}
+}
+
+// Courbe trop longue à calculer : la page ne l'attend qu'une fois, puis la
+// laisse au navigateur ; les autres arrivent toujours avec la page.
+func TestCourbesTardives(t *testing.T) {
+	b := nouveauBanc(t)
+	parcLinux(b, t)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	const page = "/dashboards/serveurs-linux?instance=web1&periode=6h"
+	_, corps, _ := b.get(cl, page)
+	avant := reCourbeDansPage.FindAllStringSubmatch(corps, -1)
+	if len(avant) < 2 {
+		t.Fatalf("%d courbes dans la page", len(avant))
+	}
+	courbe := html.UnescapeString(avant[0][1])
+	b.c.courbesTardives.noter(courbe, b.h.maintenant())
+	if _, corps, _ = b.get(cl, page); strings.Contains(corps, `data-courbe="`+avant[0][1]+`" data-json=`) || !strings.Contains(corps, `data-courbe="`+avant[1][1]+`" data-json=`) {
+		t.Error("courbe tardive encore attendue, ou les autres avec elle")
+	}
+	if b.c.courbesTardives.tardive(courbe, b.h.maintenant().Add(dureeCourbeTardive)) {
+		t.Error("jamais réessayée")
+	}
+	for n := range 3 * courbesTardivesMax {
+		b.c.courbesTardives.noter(strconv.Itoa(n), b.h.maintenant())
+	}
+	if n := len(b.c.courbesTardives.jusqua); n > courbesTardivesMax {
+		t.Errorf("%d courbes retenues", n)
 	}
 }
