@@ -373,7 +373,7 @@ func (c *Console) volsCyber(ctx context.Context, t time.Time) groupeCyber {
 func (c *Console) hstsCyber(ctx context.Context, t time.Time) groupeCyber {
 	g := groupeCyber{Gravite: "info", Titre: "Sites qui n'imposent pas le HTTPS (HSTS)",
 		Aide: "Sans cet en-tête, un navigateur peut encore être dévié vers une copie en HTTP. À ajouter sur le serveur web, une fois sûr que tout le site marche en HTTPS : « Strict-Transport-Security: max-age=31536000 »."}
-	es, err := c.instant(ctx, `max by (sonde, cible) (last_over_time(mirador_sonde_hsts[`+fenetreSondes+`])) == 0`, t)
+	es, err := c.instantParc(ctx, `max by (sonde, cible) (last_over_time(mirador_sonde_hsts[`+fenetreSondes+`])) == 0`, t)
 	c.lectureRatee(ctx, "cybersécurité : HSTS", err)
 	for _, e := range es {
 		nom := e.Etiquettes.Get("sonde")

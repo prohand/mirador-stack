@@ -41,7 +41,7 @@ func (c *Console) frisesSondes(ctx context.Context, t time.Time) (map[string]*fr
 	if c.lecteur == nil {
 		return out, debut
 	}
-	cs, pas, err := c.lecteur.Plage(ctx, `avg by (instance, sonde) (avg_over_time(mirador_sonde_succes[1h]))`, debut, fin, time.Hour)
+	cs, pas, err := c.lecteur.PlageParc(ctx, `avg by (instance, sonde) (avg_over_time(mirador_sonde_succes[1h]))`, debut, fin, time.Hour)
 	if err != nil || pas != time.Hour {
 		return out, debut
 	}

@@ -1013,8 +1013,8 @@ func (c *Console) sourcesTW(ctx context.Context, q *req, d *donneesTW) {
 		return m
 	}
 	serveurs := map[string]bool{}
-	es, _ := c.instant(ctx, exprTWSources, q.t)
-	lignes, _ := c.instant(ctx, exprTWLignes, q.t)
+	es, _ := c.instantParc(ctx, exprTWSources, q.t)
+	lignes, _ := c.instantParc(ctx, exprTWLignes, q.t)
 	compte := map[string]float64{}
 	for _, e := range lignes {
 		compte[e.Etiquettes.Get("instance")+"\x00"+e.Etiquettes.Get("source")+"\x00"+e.Etiquettes.Get("resultat")] = e.Valeur

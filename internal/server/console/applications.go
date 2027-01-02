@@ -298,7 +298,7 @@ type conteneurConnu struct{ Machine, Nom, Projet string }
 
 func (c *Console) conteneursConnus(ctx context.Context, t time.Time) []conteneurConnu {
 	var out []conteneurConnu
-	ech, err := c.instant(ctx, `max by (instance, name, project) (last_over_time(node_docker_container_running[1h]))`, t)
+	ech, err := c.instantParc(ctx, `max by (instance, name, project) (last_over_time(node_docker_container_running[1h]))`, t)
 	if err != nil {
 		return nil
 	}

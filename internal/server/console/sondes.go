@@ -223,7 +223,7 @@ func (c *Console) sondesLues(ctx context.Context, t time.Time) map[string]map[st
 		// Autorité du certificat en P-256 (SPEC § 607).
 		"p256": derniere("mirador_sonde_autorite_p256"),
 	} {
-		ech, err := c.instant(ctx, expr, t)
+		ech, err := c.instantParc(ctx, expr, t)
 		if err != nil {
 			continue
 		}
@@ -241,7 +241,7 @@ func (c *Console) sondesLues(ctx context.Context, t time.Time) map[string]map[st
 	}
 	out["dernier"] = dernier
 	// Raison : la série d'erreur la plus récente (plus petit lag).
-	if ech, err := c.instant(ctx, `min by (instance, sonde, type, cible, erreur) (lag(mirador_sonde_erreur[`+fenetreSondes+`]))`, t); err == nil {
+	if ech, err := c.instantParc(ctx, `min by (instance, sonde, type, cible, erreur) (lag(mirador_sonde_erreur[`+fenetreSondes+`]))`, t); err == nil {
 		m := map[string]alertes.Echantillon{}
 		for _, e := range ech {
 			if k, ok := actuelle(e); ok {
@@ -256,7 +256,7 @@ func (c *Console) sondesLues(ctx context.Context, t time.Time) map[string]map[st
 	// la limite des requêtes (500 000 points) ; au-delà (retour du 12/12,
 	// jusqu'à 1 000 sondes : ~1,4 million de points), un point toutes les
 	// N minutes (5 min pour 1 000 sondes : 288 000 points).
-	if ech, err := c.instant(ctx, exprDispo24h(len(out["succes"])), t); err == nil {
+	if ech, err := c.instantParc(ctx, exprDispo24h(len(out["succes"])), t); err == nil {
 		m := map[string]alertes.Echantillon{}
 		for _, e := range ech {
 			m[cleSonde(e.Etiquettes.Get("instance"), e.Etiquettes.Get("sonde"))] = e
@@ -301,7 +301,7 @@ func (c *Console) nbSondesEnEchec(ctx context.Context, t time.Time) int {
 	if err != nil || len(liste) == 0 {
 		return 0
 	}
-	ech, err := c.instant(ctx, `max by (instance, sonde, type, cible) (last_over_time(mirador_sonde_succes[`+fenetreSondes+`])) == 0`, t)
+	ech, err := c.instantParc(ctx, `max by (instance, sonde, type, cible) (last_over_time(mirador_sonde_succes[`+fenetreSondes+`])) == 0`, t)
 	if err != nil || len(ech) == 0 {
 		return 0
 	}
@@ -312,7 +312,7 @@ func (c *Console) nbSondesEnEchec(ctx context.Context, t time.Time) int {
 		}
 	}
 	ages := map[string]float64{}
-	if es, err := c.instant(ctx, ageSondes(`(instance, sonde)`), t); err == nil {
+	if es, err := c.instantParc(ctx, ageSondes(`(instance, sonde)`), t); err == nil {
 		for _, e := range es {
 			ages[cleSonde(e.Etiquettes.Get("instance"), e.Etiquettes.Get("sonde"))] = e.Valeur
 		}
@@ -381,7 +381,7 @@ func (c *Console) pageSondes(q *req) {
 	lues := c.sondesLues(ctx, q.t)
 	courbes := map[string]alertes.Courbe{}
 	if c.lecteur != nil && len(liste) > 0 {
-		if cs, _, err := c.lecteur.Plage(ctx, `max by (instance, sonde) (mirador_sonde_duree_secondes)`, q.t.Add(-time.Hour), q.t, time.Minute); err == nil {
+		if cs, _, err := c.lecteur.PlageParc(ctx, `max by (instance, sonde) (mirador_sonde_duree_secondes)`, q.t.Add(-time.Hour), q.t, time.Minute); err == nil {
 			for _, cb := range cs {
 				courbes[cleSonde(cb.Etiquettes.Get("instance"), cb.Etiquettes.Get("sonde"))] = cb
 			}

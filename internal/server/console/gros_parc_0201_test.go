@@ -4,10 +4,15 @@ package console
 
 import (
 	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
+	"github.com/prometheus/prometheus/model/labels"
+	"github.com/prometheus/prometheus/tsdb"
+
 	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/taches"
 )
 
@@ -46,5 +51,41 @@ func TestFicheMachineSesTachesSeulement(t *testing.T) {
 	// Tout le parc : suivie et détectée à la fois, comptée une fois.
 	if d := b.c.donneesTaches(q, ""); len(d.Suivies) != 2 || len(d.Detectees) != 2 || len(d.hist["web2|systemd|menage.timer"]) != 4 {
 		t.Errorf("parc : %d suivies, %d détectées", len(d.Suivies), len(d.Detectees))
+	}
+}
+
+// Plus de 2 000 conteneurs : leurs courbes, leurs noms dans la page
+// Applications, leurs liens de dépendance et la recherche restent là.
+func TestPlusDe2000Conteneurs(t *testing.T) {
+	b, _ := bancMesures(t, "web1")
+	m := b.h.maintenant()
+	app := b.mesures.(*tsdb.DB).Appender(t.Context())
+	ajout := func(v float64, quand time.Time, nom, conteneur string) {
+		t.Helper()
+		if _, err := app.Append(0, labels.FromStrings("__name__", nom, "instance", "web1", "name", conteneur, "project", "site"), quand.UnixMilli(), v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const nb = alertes.LecteurSeriesMax + 1
+	for n := range nb {
+		nom := "app" + strconv.Itoa(n)
+		ajout(1, m.Add(-time.Minute), "node_docker_container_running", nom)
+		// Une heure de processeur : deux points au moins par courbe.
+		for i := range 11 {
+			ajout(float64(i), m.Add(time.Duration(i-11)*5*time.Minute), "node_docker_container_cpu_seconds_total", nom)
+		}
+	}
+	if err := app.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(b.c.etincellesConteneurs(t.Context(), m)); n != nb {
+		t.Errorf("courbes : %d, %d attendues", n, nb)
+	}
+	if n := len(b.c.conteneursConnus(t.Context(), m)); n != nb {
+		t.Errorf("page Applications : %d conteneurs, %d attendus", n, nb)
+	}
+	q := &req{r: httptest.NewRequest("GET", "/network-map", nil), t: m, l: i18n.FR}
+	if n := len(b.c.lireParcLie(t.Context(), q).conteneurs["web1"]); n != nb {
+		t.Errorf("dépendances : %d conteneurs, %d attendus", n, nb)
 	}
 }

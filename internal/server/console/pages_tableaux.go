@@ -116,8 +116,9 @@ func (c *Console) lireInstant(ctx context.Context, expr string, t time.Time, par
 	// Expiration sur l'horloge réelle, pas sur t (une heure passée donnait
 	// une entrée déjà expirée, ou valable bien trop longtemps).
 	// La même expression saisie (limitée) et lue pour le parc (sans limite)
-	// ne partagent ni leur résultat ni leur erreur.
-	if ok && e.parc == parc && maintenant.Before(e.expire) {
+	// ne partagent ni leur erreur ni un résultat au-delà de la limite. En
+	// dessous, la réponse est la même des deux côtés (SPEC § 625).
+	if ok && maintenant.Before(e.expire) && (e.parc == parc || e.err == nil && len(e.ech) <= alertes.LecteurSeriesMax) {
 		return slices.Clone(e.ech), e.err
 	}
 	lire := c.lecteur.Instant

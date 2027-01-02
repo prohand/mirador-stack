@@ -168,7 +168,7 @@ func (c *Console) inventaireParc(ctx context.Context, t time.Time, l i18n.Langue
 	if len(par) == 0 {
 		return nil, nil
 	}
-	if ech, err := c.instant(ctx, `last_over_time({__name__=~"`+metriquesInventaire+`"}[2h])`, t); err == nil {
+	if ech, err := c.instantParc(ctx, `last_over_time({__name__=~"`+metriquesInventaire+`"}[2h])`, t); err == nil {
 		for _, e := range c.uneParMachine(ctx, ech, "2h:1m", t) {
 			if inv := par[e.Etiquettes.Get("instance")]; inv != nil {
 				remplirInventaire(inv, e, l)
@@ -188,7 +188,7 @@ func (c *Console) inventaireParc(ctx context.Context, t time.Time, l i18n.Langue
 			remplirInventaire(inv, e, l)
 		}
 	}
-	if ech, err := c.instant(ctx, `count by (instance) (last_over_time(node_cpu_seconds_total{mode="idle"}[2h]))`, t); err == nil {
+	if ech, err := c.instantParc(ctx, `count by (instance) (last_over_time(node_cpu_seconds_total{mode="idle"}[2h]))`, t); err == nil {
 		for _, e := range ech {
 			if inv := par[e.Etiquettes.Get("instance")]; inv != nil {
 				inv.Coeurs = int(e.Valeur)

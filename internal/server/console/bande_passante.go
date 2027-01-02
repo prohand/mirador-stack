@@ -685,7 +685,7 @@ func (c *Console) lireMesuresBP(ctx context.Context, p periodeBP, t time.Time, f
 		erreurs = lireVolumesBP(ctx, c.lecteur, p.Volume, p.Fenetre, t, v.ajouter)
 	}
 	lire := func(expr string) []alertes.Echantillon {
-		ech, err := c.lecteur.Instant(ctx, expr, t)
+		ech, err := c.lecteur.InstantParc(ctx, expr, t)
 		if err != nil {
 			if !requeteAnnulee(ctx, err) {
 				erreurs = append(erreurs, err.Error())
@@ -936,7 +936,7 @@ func (c *Console) nomsAdresses(ctx context.Context, t time.Time) map[string]stri
 	if c.lecteur == nil {
 		return out
 	}
-	ech, err := c.instant(ctx, `max by (instance, adresse) (last_over_time(mirador_adresse_info[1h]))`, t)
+	ech, err := c.instantParc(ctx, `max by (instance, adresse) (last_over_time(mirador_adresse_info[1h]))`, t)
 	if err != nil {
 		return out
 	}

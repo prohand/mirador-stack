@@ -105,7 +105,7 @@ func (c *Console) redemarrageCyber(ctx context.Context, t time.Time) groupeCyber
 func (c *Console) tlsCyber(ctx context.Context, t time.Time) groupeCyber {
 	g := groupeCyber{Gravite: "attention", Titre: "Sites qui acceptent un HTTPS trop ancien",
 		Aide: "TLS 1.0 et 1.1 sont abandonnés depuis 2021. nginx : « ssl_protocols TLSv1.2 TLSv1.3; ». Apache : « SSLProtocol -all +TLSv1.2 +TLSv1.3 ». HAProxy : « ssl-min-ver TLSv1.2 ». Refait une fois par jour : la ligne part au prochain test."}
-	es, err := c.instant(ctx, `max by (sonde, cible) (last_over_time(mirador_sonde_tls_ancien[`+fenetreSondes+`])) == 1`, t)
+	es, err := c.instantParc(ctx, `max by (sonde, cible) (last_over_time(mirador_sonde_tls_ancien[`+fenetreSondes+`])) == 1`, t)
 	c.lectureRatee(ctx, "cybersécurité : TLS", err)
 	for _, e := range es {
 		nom, cible := e.Etiquettes.Get("sonde"), e.Etiquettes.Get("cible")
@@ -129,7 +129,7 @@ func (c *Console) p256Cyber(ctx context.Context, t time.Time) []groupeCyber {
 	derniere := func(serie string) string {
 		return `max by (instance, sonde, cible) (last_over_time(` + serie + `[` + fenetreSondes + `]))`
 	}
-	es, err := c.instant(ctx, derniere("mirador_sonde_certificat_fin_timestamp_seconds")+` and `+derniere("mirador_sonde_autorite_p256"), t)
+	es, err := c.instantParc(ctx, derniere("mirador_sonde_certificat_fin_timestamp_seconds")+` and `+derniere("mirador_sonde_autorite_p256"), t)
 	c.lectureRatee(ctx, "cybersécurité : autorités P-256", err)
 	vus := map[string]bool{}
 	for _, e := range es {

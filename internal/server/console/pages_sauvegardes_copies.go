@@ -89,9 +89,9 @@ func (c *Console) copiesSauv(ctx context.Context, q *req, det map[string]*taches
 	}
 	noms := c.nomsInvites(ctx, q)
 	// Groupes PBS : dernier instantané complet et commentaire.
-	if ech, err := c.instant(ctx, `mirador_pbs_groupe_derniere_timestamp_seconds or on (instance, datastore, ns, groupe) mirador_pbs_groupe_instantanes * 0`, q.t); err == nil {
+	if ech, err := c.instantParc(ctx, `mirador_pbs_groupe_derniere_timestamp_seconds or on (instance, datastore, ns, groupe) mirador_pbs_groupe_instantanes * 0`, q.t); err == nil {
 		notes := map[string]string{}
-		if ei, err := c.instant(ctx, `mirador_pbs_groupe_info`, q.t); err == nil {
+		if ei, err := c.instantParc(ctx, `mirador_pbs_groupe_info`, q.t); err == nil {
 			for _, e := range ei {
 				notes[e.Etiquettes.Get("instance")+"|"+e.Etiquettes.Get("datastore")+"|"+e.Etiquettes.Get("ns")+"|"+e.Etiquettes.Get("groupe")] = e.Etiquettes.Get("notes")
 			}
@@ -289,7 +289,7 @@ func estPBSConnu(ou []string) bool {
 // unique dans le parc (même règle que la fiche PBS).
 func (c *Console) nomsInvites(ctx context.Context, q *req) map[string]string {
 	noms := map[string]string{}
-	ech, err := c.instant(ctx, `max by (id, type, nom) (mirador_pve_invite_info)`, q.t)
+	ech, err := c.instantParc(ctx, `max by (id, type, nom) (mirador_pve_invite_info)`, q.t)
 	if err != nil {
 		return noms
 	}

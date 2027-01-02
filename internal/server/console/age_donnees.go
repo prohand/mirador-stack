@@ -58,7 +58,7 @@ func (c *Console) dernieresDe(ctx context.Context, ms []machineMuette, metriques
 	for _, m := range ms[:min(len(ms), maxMuettesLues)] {
 		noms = append(noms, regexp.QuoteMeta(m.Nom))
 	}
-	ech, err := c.instant(ctx, `last_over_time({__name__=~"`+metriques+`", instance=~`+strconv.Quote(strings.Join(noms, "|"))+`}[7d])`, t)
+	ech, err := c.instantParc(ctx, `last_over_time({__name__=~"`+metriques+`", instance=~`+strconv.Quote(strings.Join(noms, "|"))+`}[7d])`, t)
 	if err != nil {
 		return nil
 	}
@@ -92,7 +92,7 @@ func (c *Console) uneParMachine(ctx context.Context, ech []alertes.Echantillon, 
 	}
 	for metrique, noms := range doubles {
 		sort.Strings(noms) // même texte de requête : le cache sert
-		dates, err := c.instant(ctx, `max_over_time(timestamp(`+metrique+`{instance=~`+strconv.Quote(strings.Join(noms, "|"))+`})[`+fenetre+`])`, t)
+		dates, err := c.instantParc(ctx, `max_over_time(timestamp(`+metrique+`{instance=~`+strconv.Quote(strings.Join(noms, "|"))+`})[`+fenetre+`])`, t)
 		if err != nil {
 			return ech
 		}

@@ -579,7 +579,7 @@ func (c *Console) donneesTaches(q *req, machine string) donneesTaches {
 			exclus[x.Machine+"/"+x.ID] = true
 		}
 	}
-	if ech, err := c.instant(ctx, `mirador_pve_invite_sans_sauvegarde == 1`, q.t); err == nil {
+	if ech, err := c.instantParc(ctx, `mirador_pve_invite_sans_sauvegarde == 1`, q.t); err == nil {
 		for _, e := range ech {
 			v := vmSansSauvegarde{Machine: e.Etiquettes.Get("instance"), ID: e.Etiquettes.Get("id"), Type: e.Etiquettes.Get("type"), Nom: e.Etiquettes.Get("nom")}
 			if exclus[v.Machine+"/"+v.ID] {

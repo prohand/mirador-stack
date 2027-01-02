@@ -247,7 +247,7 @@ func (c *Console) calculerUsagesVM(ctx context.Context, h *hebergement, t time.T
 	s, _ := ctx.Value(cleSuivi{}).(*suiviLectures)
 	complet := s == nil || !s.ratee.Load()
 	lire := func(expr string, pas time.Duration, poser func(instance, id string, ts []int64, vs []float64)) {
-		cs, _, err := c.lecteur.Plage(ctx, expr, t.Add(-joursTailleVM*unJour), t, pas)
+		cs, _, err := c.lecteur.PlageParc(ctx, expr, t.Add(-joursTailleVM*unJour), t, pas)
 		if err != nil {
 			c.lectureRatee(ctx, "taille des VM", err)
 			complet = false

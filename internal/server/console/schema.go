@@ -1247,7 +1247,7 @@ func (c *Console) invitesGeneriques(ctx context.Context, q *req) []*invite {
 	cle := func(inst, id string) string { return inst + "\x00" + id }
 	par := map[string]*invite{}
 	var out []*invite
-	ech, err := c.instant(ctx, `max by (instance, plateforme, id, type, nom, systeme, outils) (mirador_invite_info)`, q.t)
+	ech, err := c.instantParc(ctx, `max by (instance, plateforme, id, type, nom, systeme, outils) (mirador_invite_info)`, q.t)
 	if err != nil {
 		return nil
 	}
@@ -1267,7 +1267,7 @@ func (c *Console) invitesGeneriques(ctx context.Context, q *req) []*invite {
 		out = append(out, inv)
 	}
 	valeurs := func(expr string, f func(*invite, float64)) {
-		ech, err := c.instant(ctx, expr, q.t)
+		ech, err := c.instantParc(ctx, expr, q.t)
 		if err != nil {
 			return
 		}
@@ -1324,7 +1324,7 @@ func (c *Console) invitesProxmox(ctx context.Context, q *req) []*invite {
 	cle := func(inst, id string) string { return inst + "\x00" + id }
 	par := map[string]*invite{}
 	var out []*invite
-	if ech, err := c.instant(ctx, `max by (instance, id, type, nom) (mirador_pve_invite_info)`, q.t); err == nil {
+	if ech, err := c.instantParc(ctx, `max by (instance, id, type, nom) (mirador_pve_invite_info)`, q.t); err == nil {
 		for _, x := range ech {
 			k := cle(x.Etiquettes.Get("instance"), x.Etiquettes.Get("id"))
 			if par[k] != nil {
@@ -1336,7 +1336,7 @@ func (c *Console) invitesProxmox(ctx context.Context, q *req) []*invite {
 		}
 	}
 	valeurs := func(expr string, f func(*invite, float64)) {
-		ech, err := c.instant(ctx, expr, q.t)
+		ech, err := c.instantParc(ctx, expr, q.t)
 		if err != nil {
 			return
 		}
@@ -1359,7 +1359,7 @@ func (c *Console) invitesProxmox(ctx context.Context, q *req) []*invite {
 		}
 	})
 	// Adresses MAC des cartes (assistant root au format 10, SPEC § 241).
-	if ech, err := c.instant(ctx, `max by (instance, id, mac) (mirador_pve_invite_mac)`, q.t); err == nil {
+	if ech, err := c.instantParc(ctx, `max by (instance, id, mac) (mirador_pve_invite_mac)`, q.t); err == nil {
 		for _, x := range ech {
 			if inv := par[cle(x.Etiquettes.Get("instance"), x.Etiquettes.Get("id"))]; inv != nil && len(inv.macs) < 32 {
 				if m := macNorm(x.Etiquettes.Get("mac")); m != "" {

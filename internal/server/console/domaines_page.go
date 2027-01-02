@@ -207,7 +207,7 @@ func bilanMails(x dnspublic.Domaine) (texte, classe string, manques []string) {
 // certificatsSondes : le certificat qui expire en premier parmi les sites de
 // chaque domaine (sondes HTTPS).
 func (c *Console) certificatsSondes(ctx context.Context, lg i18n.Langue, par map[string]*ligneDomainePage, t time.Time) {
-	es, err := c.instant(ctx, `min by (sonde, cible) (last_over_time(mirador_sonde_certificat_fin_timestamp_seconds[`+fenetreSondes+`]))`, t)
+	es, err := c.instantParc(ctx, `min by (sonde, cible) (last_over_time(mirador_sonde_certificat_fin_timestamp_seconds[`+fenetreSondes+`]))`, t)
 	c.lectureRatee(ctx, "domaines : certificats", err)
 	for _, e := range es {
 		u, err := url.Parse(e.Etiquettes.Get("cible"))

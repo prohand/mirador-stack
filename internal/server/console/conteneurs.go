@@ -410,7 +410,7 @@ func (c *Console) etincellesConteneurs(ctx context.Context, t time.Time) map[str
 	if c.lecteur != nil {
 		fin := t.Truncate(10 * time.Minute)
 		debut := fin.Add(-24 * time.Hour)
-		courbes, _, err := c.lecteur.Plage(ctx, `100 * rate(node_docker_container_cpu_seconds_total[30m])`, debut, fin, 30*time.Minute)
+		courbes, _, err := c.lecteur.PlageParc(ctx, `100 * rate(node_docker_container_cpu_seconds_total[30m])`, debut, fin, 30*time.Minute)
 		if lecturePassagere(ctx, err) {
 			return out // lecture non faite : pas gardée pour les autres (SPEC § 317)
 		}

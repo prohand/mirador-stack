@@ -105,7 +105,7 @@ func (c *Console) suggestionsIntegrations(ctx context.Context, q *req, d donnees
 	for _, ind := range indicesPorts {
 		ports = append(ports, strconv.Itoa(ind.port))
 	}
-	ech, err := c.instant(ctx, `max by (instance, port) (last_over_time(mirador_port_ecoute{port=~"`+strings.Join(ports, "|")+`"}[15m]))`, q.t)
+	ech, err := c.instantParc(ctx, `max by (instance, port) (last_over_time(mirador_port_ecoute{port=~"`+strings.Join(ports, "|")+`"}[15m]))`, q.t)
 	if err != nil {
 		return nil
 	}
