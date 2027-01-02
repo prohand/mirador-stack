@@ -41,7 +41,7 @@ func (c *Console) pageAjoutSonde(q *req, quoi string, s essais.Sonde) {
 			if m.Nom == choisie {
 				d.Ajout.Choisie = m.Nom
 				_, releveur, _ := flotte.CollecteurDe(ctx, c.db, m.ID)
-				d.Ajout.Bloc = c.sondesMachine(ctx, m, releveur, q.t)
+				d.Ajout.Bloc = c.sondesMachineL(ctx, m, releveur, q.t, q.l)
 			}
 		}
 	}

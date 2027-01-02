@@ -89,6 +89,7 @@
   "%s et %d autres": "%s and %d more",
   "%s lignes filterlog reçues sur 1 h, mais aucun blocage entrant venu d'Internet : cocher la journalisation des règles de blocage du WAN (ou des paquets bloqués par la règle par défaut)": "%s filterlog lines received over 1 h, but no inbound block from the Internet: enable logging on the WAN block rules (or on packets blocked by the default rule)",
   "%s manquant": "%s missing",
+  "%s : jamais vu, aucune donnée reçue": "%s: never seen, no data received",
   "%s muet : plus de données depuis %s": "%s silent: no data for %s",
   "%s n'est plus relevé par un collecteur": "%s is no longer read by a collector",
   "%s ne peut pas être masqué": "%s cannot be hidden",

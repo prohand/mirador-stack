@@ -94,8 +94,9 @@ func (c *Console) decouvertes(ctx context.Context, t time.Time) *vueDecouverte {
 		return ts[i].col < ts[j].col
 	})
 	liste, _ := flotte.LireSondes(ctx, c.db)
-	cibles := map[string]bool{}
+	cibles, pris := map[string]bool{}, map[string]bool{}
 	for _, s := range liste {
+		pris[s.Nom] = true
 		cibles[cleCible(s.Type, s.Cible)] = true
 	}
 	adresses := make([]netip.Addr, 0, len(ts))
@@ -131,6 +132,7 @@ func (c *Console) decouvertes(ctx context.Context, t time.Time) *vueDecouverte {
 			v.Caches++
 			continue
 		}
+		pr.nomLibre(base, x.a.String(), pris)
 		v.Lignes = append(v.Lignes, propositionDecouverte{propositionSonde: pr, Cle: x.col + "|" + k,
 			Adresse: x.a.String(), Appareil: appareil, Machine: n.machine, Collecteur: x.col})
 	}

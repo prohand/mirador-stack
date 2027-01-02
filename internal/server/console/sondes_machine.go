@@ -91,10 +91,6 @@ var nomsPorts = map[int]string{
 // portsSansInteret : ports qu'on ne propose pas (services système internes).
 var portsSansInteret = map[int]bool{111: true}
 
-func (c *Console) sondesMachine(ctx context.Context, m flotte.InfoMachine, releveur string, t time.Time) *vueSondesMachine {
-	return c.sondesMachineL(ctx, m, releveur, t, i18n.FR)
-}
-
 // sondesMachineL : le bloc, libellés dans la langue l (SPEC § 159).
 func (c *Console) sondesMachineL(ctx context.Context, m flotte.InfoMachine, releveur string, t time.Time, l i18n.Langue) *vueSondesMachine {
 	v := &vueSondesMachine{Machine: m.Nom, Site: m.Site, SansSite: m.Site == ""}
@@ -158,10 +154,12 @@ func (c *Console) sondesMachineL(ctx context.Context, m flotte.InfoMachine, rele
 	liste, _ := flotte.LireSondes(ctx, c.db)
 	lues := c.sondesLues(ctx, t)
 	cibles := map[string]string{}
-	ici := map[string]bool{} // sondes rangées sous cette machine
+	ici := map[string]bool{}  // sondes rangées sous cette machine
+	pris := map[string]bool{} // noms déjà portés par une sonde, ou proposés
 	for _, s := range liste {
 		cibles[cleCible(s.Type, s.Cible)] = s.Nom
 		ici[s.Nom] = s.Machine == m.Nom
+		pris[s.Nom] = true
 		if s.Machine != m.Nom {
 			continue
 		}
@@ -186,7 +184,17 @@ func (c *Console) sondesMachineL(ctx context.Context, m flotte.InfoMachine, rele
 		a.Coche = a.Deja == "" && v.NbPings == 0 && i == 0
 	}
 
-	sort.Slice(ports, func(i, j int) bool { return ports[i].num < ports[j].num })
+	// Même port sur deux adresses : l'adresse principale d'abord.
+	sort.Slice(ports, func(i, j int) bool {
+		a, b := ports[i], ports[j]
+		if a.num != b.num {
+			return a.num < b.num
+		}
+		if pa, pb := a.adresse == v.Adresse, b.adresse == v.Adresse; pa != pb {
+			return pa
+		}
+		return a.adresse < b.adresse
+	})
 	for _, p := range ports {
 		_, connu := nomsPorts[p.num]
 		// Ports système (rpcbind) et ports hauts sans nom (souvent choisis
@@ -204,6 +212,9 @@ func (c *Console) sondesMachineL(ctx context.Context, m flotte.InfoMachine, rele
 		pr := proposer(m.Nom, hote, p.num, p.protocol)
 		pr.Deja = cibles[cleCible(typeDeValeur(pr.Valeur), pr.Cible)]
 		pr.DejaIci = pr.Deja != "" && ici[pr.Deja]
+		if pr.Deja == "" {
+			pr.nomLibre(m.Nom, hote, pris)
+		}
 		pr.Inconnu = !connu
 		pr.Coche = pr.Deja == "" && (p.protocol == "https" || p.protocol == "http" || p.protocol == "ssh")
 		v.Propositions = append(v.Propositions, pr)
@@ -293,6 +304,33 @@ func proposer(machine, hote string, port int, protocole string) propositionSonde
 	nom := nomSonde(machine, court)
 	val := typ + "|" + cible + "|" + nom + "|" + strconv.FormatBool(nv)
 	return propositionSonde{Valeur: val, Nom: nom, Quoi: libelle, Cible: cible}
+}
+
+// nomLibre : nom encore libre pour la proposition, noté dans pris. Deux sondes
+// ne peuvent pas porter le même nom (même port sur deux adresses, ou nom déjà
+// donné à une autre sonde) : l'adresse est alors ajoutée, comme pour le ping.
+func (p *propositionSonde) nomLibre(machine, hote string, pris map[string]bool) {
+	p.Nom = nomSondeLibre(p.Nom, machine, hote, pris)
+	if v := strings.SplitN(p.Valeur, "|", 4); len(v) == 4 {
+		v[2] = p.Nom
+		p.Valeur = strings.Join(v, "|")
+	}
+}
+
+// nomSondeLibre : « HTTPS - nas », sinon « HTTPS 10.0.0.5 - nas », sinon
+// « HTTPS 2 - nas »…
+func nomSondeLibre(nom, machine, hote string, pris map[string]bool) string {
+	court, _, _ := strings.Cut(nom, " - ")
+	libre := nom
+	for i := 1; pris[libre] && i < 1000; i++ {
+		if i == 1 {
+			libre = nomSonde(machine, strings.TrimSuffix(court, " "+hote)+" "+hote)
+		} else {
+			libre = nomSonde(machine, court+" "+strconv.Itoa(i))
+		}
+	}
+	pris[libre] = true
+	return libre
 }
 
 // portHabituel : port standard du protocole (pas écrit dans le nom).
@@ -451,9 +489,10 @@ func (c *Console) postSondesMachine(q *req) {
 		// (séparées par des virgules ou des espaces) : un ping par adresse.
 		adresses := append([]string{}, q.r.PostForm["adresse"]...)
 		adresses = append(adresses, strings.FieldsFunc(f.texte("autre"), func(r rune) bool { return r == ',' || r == ' ' || r == ';' })...)
-		existants := map[string]bool{}
+		existants, pris := map[string]bool{}, map[string]bool{}
 		pings := 0
 		for _, s := range liste {
+			pris[s.Nom] = true
 			if s.Type == essais.Ping {
 				existants[cleCible(essais.Ping, s.Cible)] = true
 				if s.Machine == m.Nom {
@@ -485,6 +524,7 @@ func (c *Console) postSondesMachine(q *req) {
 			if pings+len(nouvelles) > 1 {
 				nom = nomSonde(m.Nom, "PING "+a)
 			}
+			nom = nomSondeLibre(nom, m.Nom, a, pris)
 			ajout = append(ajout, essais.Sonde{Nom: nom, Type: essais.Ping, Cible: a, Depuis: depuis, Machine: m.Nom})
 		}
 	case "ajouter":
