@@ -513,11 +513,9 @@ type Signal struct {
 // changé d'adresse dans les 7 derniers jours (20 lignes au plus).
 func (d *Donnees) ARegarder() []Signal {
 	rs, as, reg, t := d.reseaux, d.adresses, d.reg, d.t
-	reseauDe := func(ip netip.Addr) string {
-		for _, r := range rs {
-			if r.Prefixe.Contains(ip) {
-				return r.Prefixe.String()
-			}
+	reseauDe := func(ip netip.Addr) string { // le plus petit, s'ils sont imbriqués
+		if r, ok := d.ReseauDe(ip); ok {
+			return r.Prefixe.String()
 		}
 		return ""
 	}
