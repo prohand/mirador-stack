@@ -268,13 +268,11 @@ func (c *Console) calculerResume(ctx context.Context, t *Tableau, maintenant tim
 	// (« Machine : 26 » plutôt que « Site : 1 »).
 	meilleur := 0
 	for _, v := range t.Variables {
-		if expr, err := requeteVariable(v.Requete, vals); err == nil {
-			if ech, err := c.instant(ctx, expr, maintenant); err == nil && len(ech) > 0 && len(ech) >= meilleur {
-				meilleur = len(ech)
-				r.Couvre = v.Titre + " : " + strconv.Itoa(len(ech))
-				r.couvreTitre, r.couvreNb = v.Titre, len(ech)
-				r.AvecDonnees = true
-			}
+		if choix, ok := c.choixVariable(ctx, v, vals, maintenant); ok && len(choix) > 0 && len(choix) >= meilleur {
+			meilleur = len(choix)
+			r.Couvre = v.Titre + " : " + strconv.Itoa(len(choix))
+			r.couvreTitre, r.couvreNb = v.Titre, len(choix)
+			r.AvecDonnees = true
 		}
 	}
 	// État : chiffres en attention ou en erreur (comme le sommaire du tableau).

@@ -312,11 +312,23 @@ func (c *Console) previsionsDisques(ctx context.Context, filtre string, t time.T
 	// Cache par périmètre (compte limité, SPEC § 176) : calcul filtré.
 	cle := perimetreDe(ctx).cle() + filtre
 	c.prevDisques.mu.Lock()
-	if e, ok := c.prevDisques.tout[cle]; ok && t.Before(e.expire) {
-		c.prevDisques.mu.Unlock()
+	e, ok := c.prevDisques.tout[cle]
+	c.prevDisques.mu.Unlock()
+	switch {
+	case ok && t.Before(e.expire):
+		return e.v
+	case ok && t.Before(e.expire.Add(ancienPrevision)): // gros parc : une seconde de calcul (SPEC § 618)
+		c.refaireDerriere(ctx, "disques "+cle, func(ctx context.Context) { c.calculerPrevisionsDisques(ctx, cle, filtre, t) })
 		return e.v
 	}
-	c.prevDisques.mu.Unlock()
+	return c.calculerPrevisionsDisques(ctx, cle, filtre, t)
+}
+
+// ancienPrevision : une prévision périmée depuis moins longtemps est encore
+// montrée pendant que la nouvelle se calcule.
+const ancienPrevision = 3 * time.Hour
+
+func (c *Console) calculerPrevisionsDisques(ctx context.Context, cle, filtre string, t time.Time) map[string]float64 {
 	out := map[string]float64{}
 	parMachine, err := c.instant(ctx, fmt.Sprintf(exprDisquesParMachine, filtre), t)
 	for _, f := range paquetsDisques(parMachine, err) {

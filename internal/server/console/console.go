@@ -274,6 +274,7 @@ type Console struct {
 	etincellesCtExpire time.Time
 	cache              cacheRequetes
 	annot              cacheAnnotations // alertes et événements des courbes d'une machine (SPEC § 31)
+	derriere           derriere         // calculs refaits sans faire attendre (SPEC § 618)
 	prevDisques        cachePrevisions  // « plein dans X j » des disques (SPEC § 31)
 	rapportParcMois    string           // mois dont le rapport précédent est figé (SPEC § 495)
 	rapportParcEssai   time.Time        // pas de nouvel essai avant

@@ -5,8 +5,11 @@ package console
 import (
 	"cmp"
 	"context"
+	"maps"
 	"math"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -22,8 +25,9 @@ const (
 	cheminDisques      = "/disks"
 	fenetreDisques     = "2h"
 	gardeDisques       = "7d" // disque en veille : dernières valeurs connues
-	tempDisqueMax      = 55   // °C, comme l'alerte fournie
-	reserveDisqueBasse = 20   // %
+	gardeDisquesDuree  = 7 * unJour
+	tempDisqueMax      = 55 // °C, comme l'alerte fournie
+	reserveDisqueBasse = 20 // %
 	reserveDisqueFinie = 10
 )
 
@@ -177,8 +181,8 @@ func rangDisque(etat string) int {
 	return 3
 }
 
-// lireDisques : état des disques à l'instant t. Cinq requêtes au plus, gardées
-// 20 s par le cache de la console.
+// lireDisques : état des disques à l'instant t. Cinq requêtes et une liste au
+// plus ; les requêtes sont gardées 20 s par le cache de la console.
 func (c *Console) lireDisques(ctx context.Context, t time.Time) []disqueParc {
 	par := map[string]*disqueParc{}
 	anciens := c.anciensNoms()
@@ -203,7 +207,10 @@ func (c *Console) lireDisques(ctx context.Context, t time.Time) []disqueParc {
 			f(d, e)
 		}
 	}
-	const series = `smartctl_device_smart_status|smartctl_device_temperature|smartctl_device_power_on_seconds|smartctl_device_available_spare|smartctl_device_attribute`
+	// Attributs utiles seulement : un disque en donne une vingtaine. Le premier,
+	// vide, garde les autres mesures, qui n'ont pas cette étiquette.
+	const series = `__name__=~"smartctl_device_smart_status|smartctl_device_temperature|smartctl_device_power_on_seconds|smartctl_device_available_spare|smartctl_device_attribute", ` +
+		`attribute_name=~"|` + smartRealloues + `|` + smartAttente + `|` + smartIllisibles + `|` + smartNonCorrige + `|` + smartCable + `"`
 	smart := func(d *disqueParc, e alertes.Echantillon) {
 		switch v := e.Valeur; e.Etiquettes.Get("__name__") {
 		case "smartctl_device_smart_status":
@@ -227,13 +234,20 @@ func (c *Console) lireDisques(ctx context.Context, t time.Time) []disqueParc {
 			}
 		}
 	}
-	recents := `last_over_time({__name__=~"` + series + `"}[` + fenetreDisques + `])`
-	lire(recents, "device", true, false, smart)
-	// L'agent ne réveille pas un disque qui dort : plus aucune mesure.
-	lire(`last_over_time({__name__=~"`+series+`"}[`+gardeDisques+`]) unless on (instance, device) `+recents, "device", true, false, func(d *disqueParc, e alertes.Echantillon) {
-		smart(d, e)
-		d.Dort, d.Temp = true, -1 // la température d'avant ne dit plus rien
-	})
+	lire(`last_over_time({`+series+`}[`+fenetreDisques+`])`, "device", true, false, smart)
+	// L'agent ne réveille pas un disque qui dort : plus aucune mesure. Ses
+	// dernières valeurs sont cherchées pour lui seul : relire une semaine pour
+	// tous les disques prenait des secondes sur un gros parc (SPEC § 618).
+	if filtre := c.disquesEndormis(ctx, series, par, t); filtre != "" {
+		lus := maps.Clone(par)
+		lire(`last_over_time({`+series+filtre+`}[`+gardeDisques+`])`, "device", true, false, func(d *disqueParc, e alertes.Echantillon) {
+			if lus[d.Machine+"\x00"+d.Nom] != nil {
+				return // réveillé : un autre disque du même nom dort ailleurs
+			}
+			smart(d, e)
+			d.Dort, d.Temp = true, -1 // la température d'avant ne dit plus rien
+		})
+	}
 	lire(`last_over_time({job="snmp", __name__=~"diskModel|diskStatus|diskHealthStatus|diskTemperature|diskBadSector|diskRemainLife"}[`+fenetreDisques+`])`,
 		"diskID", true, true, func(d *disqueParc, e alertes.Echantillon) {
 			switch v := e.Valeur; e.Etiquettes.Get("__name__") {
@@ -277,6 +291,27 @@ func (c *Console) lireDisques(ctx context.Context, t time.Time) []disqueParc {
 		return cmp.Or(cmp.Compare(rangDisque(a.Etat), rangDisque(b.Etat)), comparerNaturel(a.Machine, b.Machine), comparerNaturel(a.Nom, b.Nom))
 	})
 	return l
+}
+
+// disquesEndormis : filtre des disques vus dans la semaine et absents de par ;
+// vide s'il n'y en a pas.
+func (c *Console) disquesEndormis(ctx context.Context, series string, par map[string]*disqueParc, t time.Time) string {
+	if c.lecteur == nil {
+		return ""
+	}
+	vus, err := c.lecteur.Series(ctx, `{`+series+`}`, t.Add(-gardeDisquesDuree), t)
+	noterLecture(ctx, err)
+	machines, noms := map[string]bool{}, map[string]bool{}
+	for _, e := range vus {
+		if m, d := e.Get("instance"), e.Get("device"); m != "" && d != "" && par[m+"\x00"+d] == nil {
+			machines[regexp.QuoteMeta(m)], noms[regexp.QuoteMeta(d)] = true, true
+		}
+	}
+	if len(noms) == 0 {
+		return ""
+	}
+	liste := func(m map[string]bool) string { return strconv.Quote(strings.Join(slices.Sorted(maps.Keys(m)), "|")) }
+	return `, instance=~` + liste(machines) + `, device=~` + liste(noms)
 }
 
 type vueDisques struct {
