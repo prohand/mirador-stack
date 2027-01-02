@@ -2094,3 +2094,13 @@ Constat : après la mise à jour 0.64.0, la console est restée en erreur 503 al
 - **Liaison avec Olvid** : Mirador vérifiait la connexion toutes les 30 s, même sans rien envoyer. gRPC en accepte une toutes les 5 minutes, et seulement pendant un appel : le daemon coupait la connexion (« too_many_pings »), qui se rétablissait seule. Mirador attend maintenant 6 minutes, et seulement pendant un appel.
 
 **Choix** : contrôle TCP plutôt que `/sante`, qui répond 503 quand le disque est plein : la console serait coupée au moment où elle sert le plus. Olvid : garder la vérification plutôt que la retirer, car son délai de 10 s règle aussi l'attente de TCP. **Limites** : l'oubli vient de Pangolin ou de Newt, pas de Mirador ; une panne de plus de 2 à 3 minutes peut encore le provoquer. Sa cause exacte n'est pas prouvée. **Menaces** : aucune nouvelle entrée, rien de changé aux accès. **Coût** : deux petits paquets de moins par minute vers Olvid ; RAM et disque inchangés. **Mesuré** : vrai contrôle de Newt 1.23.0, coupure de 25 s : cible retirée en 3 s avec un seuil de 1, jamais avec 15 s et un seuil de 10 (retirée à 148 s si la panne dure). Olvid, serveur gRPC d'essai : coupé au bout de 2 min avant, tenu après ; daemon disparu repéré en 10,6 s dans les deux cas. **Tests** : `TestVerificationOlvid`.
+
+## 611. Thèmes plus faciles à trouver (demande du 02/01) **[À valider]**
+
+Constat : les huit thèmes sont dans Mon compte, mais rien n'y menait. Le menu sous le nom ne montrait que Jour, Nuit et Auto, et « Aller à… » n'avait pas d'entrée.
+
+- **Menu sous le nom** : lien « Apparence », juste sous « Mon compte ».
+- **« Aller à… »** : entrée « Apparence (thème) ». La recherche ne tient plus compte des accents : « theme » trouve « thème », « securite » trouve « Sécurité ».
+- **Réglages › Interface** : lien « Choisir mon thème » à côté de l'apparence par défaut.
+
+**Choix** : un lien vers le bloc existant plutôt que les huit thèmes dans le menu, qui serait trop long au téléphone. **Menaces** : aucune, liens vers une page déjà ouverte à chaque compte. **Coût** : un lien par page, la recherche reste dans le navigateur. **Tests** : `TestThemesFacilesATrouver`, et essai au navigateur.

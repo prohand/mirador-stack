@@ -528,10 +528,12 @@ aussi après coup.
 
 Ces choix sont retenus dans votre compte et vous suivent d'un appareil à l'autre.
 
-- **« Jour », « Nuit » ou « Auto »**, en bas du menu. « Auto » suit l'ordinateur ou le téléphone. Le thème de
+- **« Jour », « Nuit » ou « Auto »** : cliquez sur votre nom, en bas du menu. « Auto » suit l'ordinateur ou le téléphone. Le thème de
   Réglages › Interface sert aux comptes qui n'ont rien choisi.
 - **« Avec aides » ou « Sans aides »**, juste au-dessus. « Sans aides » masque les textes sous les champs, mais les
   avertissements restent. Le détail est dans l'[aide de l'interface](aide.md), où mènent les liens « En savoir plus ».
+- **Thèmes** : cliquez sur votre nom en bas du menu, puis sur « Apparence ». Huit thèmes au choix, pour votre compte
+  seulement. Jour, Nuit et Auto se choisissent dans le même menu. « Aller à… » (Ctrl+K) trouve aussi le mot « thème ».
 - **« Couleurs et formes »**, dans « Mon compte », ajoute un signe aux couleurs d'état (✓ bon, ▲ attention, ✕ erreur,
   ● info). C'est utile si vous distinguez mal le rouge du vert.
 

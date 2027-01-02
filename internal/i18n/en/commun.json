@@ -257,6 +257,8 @@
   "Appareil": "Device",
   "appareil retiré : il ne recevra plus de notification": "device removed: it will no longer receive notifications",
   "Appareils du LAN": "LAN devices",
+  "Apparence": "Appearance",
+  "Apparence (thème)": "Appearance (theme)",
   "Application": "Application",
   "Application (push)": "App (push)",
   "application filterlog et niveau « info » dans la destination syslog d'OPNsense": "filterlog application and \"info\" level in the OPNsense syslog destination",

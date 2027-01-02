@@ -2490,7 +2490,7 @@ func (c *Console) donneesAller(q *req) {
 		{"Alertes", "Page", "/alerts"},
 		{"Silences et maintenances", "Page", "/mute"}, {"Envois", "Page", "/deliveries"}, {"Logs", "Page", "/logs"}, {"Flux bloqués", "Page", "/blocked-flows"},
 		{"Bande passante", "Page", "/bandwidth"},
-		{"Tableaux", "Page", "/dashboards"}, {"Règles", "Page", "/rules"}, {"Mon compte", "Page", "/account"},
+		{"Tableaux", "Page", "/dashboards"}, {"Règles", "Page", "/rules"}, {"Mon compte", "Page", "/account"}, {"Apparence (thème)", "Page", "/account#apparence"},
 		{"Sondes", "Page", "/probes"}, {"Domaines", "Page", "/domains"}, {"Bases de données", "Page", cheminBases}, {"Consommation électrique", "Page", cheminEnergie}, {"Tâches planifiées", "Page", "/tasks"}, {"Applications", "Page", "/applications"}, {"Éléments", "Page", "/items"},
 		{"Incidents", "Page", "/incidents"}, {"Événements", "Page", "/events"}, {"Disponibilité", "Page", "/uptime"},
 		{"Coupures", "Page", "/outages"}, {"Santé de Mirador", "Page", "/mirador-health"},

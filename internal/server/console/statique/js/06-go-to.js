@@ -124,8 +124,10 @@
     li.appendChild(etoile);
     liste.appendChild(li);
   }
+  // simple : minuscules et sans accent, « theme » trouve « thème » (SPEC § 611).
+  function simple(s) { return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
   function afficher() {
-    var mots = champ.value.toLowerCase().split(/\s+/).filter(Boolean);
+    var mots = simple(champ.value).split(/\s+/).filter(Boolean);
     liste.textContent = "";
     if (!mots.length) {
       var fav = lire(cleFavoris).filter(function (x) { return x && interne(x.lien); });
@@ -135,7 +137,7 @@
       if (tout) { section(T("Pages")); tout.filter(function (d) { return d.genre === "Page"; }).slice(0, 6).forEach(ligne); }
     } else {
       var trouves = (tout || []).filter(function (d) {
-        var t = (d.titre + " " + d.genre + " " + genre(d.genre)).toLowerCase();
+        var t = simple(d.titre + " " + d.genre + " " + genre(d.genre));
         return mots.every(function (m) { return t.indexOf(m) >= 0; });
       });
       var actions = trouves.filter(function (d) { return d.genre === "Action"; });

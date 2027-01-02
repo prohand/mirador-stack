@@ -32,6 +32,7 @@
     <div class="barre-pied">
       <details class="menu-action menu-compte"><summary class="moi" title="{{t "Compte, aides et thème"}}"><span class="avatar">{{initiale .Utilisateur}}</span><span class="txt">{{.Utilisateur}}<small>{{if .Admin}}{{t "Administrateur"}}{{else}}{{t "Lecture seule"}}{{end}}</small></span><svg class="icone fleche" aria-hidden="true"><use href="#i-chevron"></use></svg></summary><div class="menu-action-boite">
     <a class="mc-lien" href="/account"><svg class="icone" aria-hidden="true"><use href="#i-utilisateur"></use></svg>{{t "Mon compte"}}</a>
+    {{/* SPEC § 611 */}}<a class="mc-lien" href="/account#apparence"><svg class="icone" aria-hidden="true"><use href="#i-soleil"></use></svg>{{t "Apparence"}}</a>
     <form method="post" action="/account/help" class="bascule-aides" data-aides role="radiogroup" aria-label="{{t "Aides de l'interface"}}">
       <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="retour" value="{{.Chemin}}">
       <button type="submit" name="aides" value="avec" role="radio" aria-checked="{{if .SansAides}}false{{else}}true{{end}}" title="{{t "Aides affichées sous les champs"}}"><svg class="icone"><use href="#i-aide"></use></svg><span class="txt">{{t "Avec aides"}}</span></button>
