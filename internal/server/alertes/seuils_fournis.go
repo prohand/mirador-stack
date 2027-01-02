@@ -185,6 +185,12 @@ var textesAvecSeuil = map[string]struct{ resume, description string }{
 	"DisqueLent": {
 		description: "Temps moyen d'une lecture ou écriture (/proc/diskstats) au-dessus de 200 ms pendant 15 min. Souvent un disque qui fatigue (voir SMART), un NAS ou un stockage réseau saturé, ou une sauvegarde lourde. Que faire : regarder la page de la machine (onglet Disques) et smartctl -a.",
 	},
+	"DomaineExpireBientot": {
+		resume: resumeDomaineExpire0201, // pas le seuil : « 333.3m jours » (revue du 02/01)
+	},
+	"DomaineExpireTresBientot": {
+		resume: resumeDomaineExpire0201,
+	},
 	"FichierBaseGrossitVite": {
 		description: "Base SQLite ou DuckDB : plus de la moitié de sa taille d'hier, et plus de 2 Go. Causes courantes : import, historique jamais nettoyé. Que faire : régler la durée de conservation dans l'application avant que le disque soit plein. Import voulu : rien à faire, l'alerte se ferme le lendemain.",
 	},

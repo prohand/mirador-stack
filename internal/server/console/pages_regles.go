@@ -436,7 +436,7 @@ var modelesRegles = []modeleRegle{
 		expr: func(f, _ string, s float64) string {
 			return fmt.Sprintf(`(ssl_cert_not_after_timestamp_seconds{%s} - time()) / 86400 < %g`, strings.TrimPrefix(f, ","), s)
 		},
-		resume: "Certificat {{ $labels.cn }} expire dans {{ $value | humanize }} jours ({{ $labels.instance }})"},
+		resume: "Certificat {{ $labels.cn }} {{ if gt $value 0.0 }}expire dans {{ $value | jours }}{{ else }}a expiré{{ end }} ({{ $labels.instance }})"},
 	{Cle: "muette", Titre: "Machine muette", Aide: "plus aucune donnée depuis le seuil", Seuil: 5, Unite: "minutes",
 		Pour: "0s", Gravite: alertes.Critique,
 		expr: func(f, _ string, s float64) string {

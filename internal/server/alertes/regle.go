@@ -257,6 +257,7 @@ var fonctionsModele = template.FuncMap{
 	"humanizePercentage": func(v float64) string { return humaniser(v*100) + "%" },
 	"humanizeDuration":   durees.Mesure, // « 4 j 2 h », « 45 ms » (Prometheus : « 4d 2h 0m 0s »)
 	"entier":             entier,
+	"jours":              jours,
 	"toUpper":            strings.ToUpper,
 	"toLower":            strings.ToLower,
 }
@@ -321,6 +322,17 @@ func entier(v float64) string {
 	return strconv.FormatFloat(r, 'f', 0, 64)
 }
 
+// jours : durée donnée en jours, écrite comme partout (« 12 j », « 8 h »).
+func jours(v float64) string {
+	if v != v || math.Abs(v) > 1e5 { // au-delà, time.Duration déborde
+		return humaniser(v) + " j"
+	}
+	return durees.Texte(time.Duration(v * 24 * float64(time.Hour)))
+}
+
+// humaniser : 1500 → « 1.5k ». Sous 1, le nombre tel quel, sans les « m » et
+// « u » de Prometheus : les textes des règles ont déjà une unité, et « plus
+// que 500m % libre » ou « 333.3m jours » ne se lisent pas (revue du 02/01).
 func humaniser(v float64) string {
 	if v == 0 || v != v {
 		return fmt.Sprintf("%.4g", v)
@@ -329,26 +341,17 @@ func humaniser(v float64) string {
 	if a < 0 {
 		a = -a
 	}
-	switch {
-	case a >= 1:
-		suffixes := []string{"", "k", "M", "G", "T", "P", "E"}
-		i := 0
-		for a >= 1000 && i < len(suffixes)-1 {
-			a /= 1000
-			v /= 1000
-			i++
-		}
-		return fmt.Sprintf("%.4g%s", v, suffixes[i])
-	default:
-		suffixes := []string{"", "m", "u", "n", "p", "f", "a"}
-		i := 0
-		for a < 1 && i < len(suffixes)-1 {
-			a *= 1000
-			v *= 1000
-			i++
-		}
-		return fmt.Sprintf("%.4g%s", v, suffixes[i])
+	if a < 1 {
+		return strconv.FormatFloat(v, 'g', 2, 64)
 	}
+	suffixes := []string{"", "k", "M", "G", "T", "P", "E"}
+	i := 0
+	for a >= 1000 && i < len(suffixes)-1 {
+		a /= 1000
+		v /= 1000
+		i++
+	}
+	return fmt.Sprintf("%.4g%s", v, suffixes[i])
 }
 
 func humaniser1024(v float64) string {

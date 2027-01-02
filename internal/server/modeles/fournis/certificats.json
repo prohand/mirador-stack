@@ -33,7 +33,7 @@
    "pour": "10m",
    "gravite": "warning",
    "expr": "(ssl_cert_not_after_timestamp_seconds - time()) / 86400 < $jours_avertissement",
-   "resume": "Le certificat {{ $labels.cn }} ({{ $labels.path }}) de {{ $labels.instance }} expire dans {{ $value | humanize }} jours"
+   "resume": "Le certificat {{ $labels.cn }} ({{ $labels.path }}) de {{ $labels.instance }} {{ if gt $value 0.0 }}expire dans {{ $value | jours }}{{ else }}a expiré{{ end }}"
   },
   {
    "nom": "CertExpireTresBientot",
@@ -41,7 +41,7 @@
    "pour": "10m",
    "gravite": "critical",
    "expr": "(ssl_cert_not_after_timestamp_seconds - time()) / 86400 < $jours_critique",
-   "resume": "Le certificat {{ $labels.cn }} ({{ $labels.path }}) de {{ $labels.instance }} expire dans {{ $value | humanize }} jours"
+   "resume": "Le certificat {{ $labels.cn }} ({{ $labels.path }}) de {{ $labels.instance }} {{ if gt $value 0.0 }}expire dans {{ $value | jours }}{{ else }}a expiré{{ end }}"
   },
   {
    "nom": "CertCollecteMuette",
