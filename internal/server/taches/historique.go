@@ -134,7 +134,7 @@ func (n *Noteur) NoterDe(ctx context.Context, db *sql.DB, cle string, r Releve, 
 		if v.OK && v.Octets > 0 && len(vms) < 300 && len(v.ID) <= maxNomVM {
 			vms[v.ID] = v.Octets
 		}
-		total += v.Octets
+		total += v.Ecrit()
 	}
 	if len(r.VMs) == 0 && r.AvecOctets { // signal curl avec octets= (SPEC § 236)
 		total = r.Octets

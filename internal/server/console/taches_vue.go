@@ -45,6 +45,9 @@ func friseTacheL(l i18n.Langue, hist []taches.Execution) []caseFriseTache {
 		if d := e.Duree(); d > 0 {
 			c.Titre += " · " + i18n.Valeur(l, dureeLisible(d))
 		}
+		if c.Classe == "at" { // la raison du carré orange (SPEC § 626)
+			c.Titre += ", " + i18n.Tf(l, "bien plus long que d'habitude (%s)", i18n.Valeur(l, dureeLisible(taches.DureeHabituelle(hist[i:], e.Fin))))
+		}
 		if e.Octets > 0 {
 			c.Titre += " · " + i18n.Valeur(l, taches.TailleTexte(e.Octets))
 		}

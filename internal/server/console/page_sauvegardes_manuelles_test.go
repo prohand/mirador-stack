@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"mirador-stack/internal/server/taches"
 )
 
 // SPEC § 238 (retours du 18/12) : sauvegarde PBS d'un CT supprimé masquée,
@@ -56,7 +58,7 @@ func TestSauvegardesManuellesEtIgnorees(t *testing.T) {
 	// « Ignorer » ct-105 (code 2FA demandé, mode administration du banc).
 	b.post(c, "/backups", url.Values{"csrf": {csrf}, "action": {"ignorer_proposee"}, "nom": {"backup NasOullins:ct-105"},
 		"source": {"pbs"}, "machine": {"pbs1"}})
-	if _, page, _ = b.get(c, "/backups"); strings.Contains(page, "<strong>backup NasOullins:ct-105") || !strings.Contains(page, "1 sauvegarde ignorée") {
+	if _, page, _ = b.get(c, "/backups"); strings.Contains(page, "<strong>CT 105") || !strings.Contains(page, "1 sauvegarde ignorée") {
 		t.Errorf("ignorée : encore proposée ou pas listée :\n%s", extrait(page, "ignorée"))
 	}
 	cle := ""
@@ -64,7 +66,7 @@ func TestSauvegardesManuellesEtIgnorees(t *testing.T) {
 		cle = k
 	}
 	b.post(c, "/backups", url.Values{"csrf": {csrf}, "action": {"reprendre_proposee"}, "cle": {cle}})
-	if _, page, _ = b.get(c, "/backups"); !strings.Contains(page, "<strong>backup NasOullins:ct-105") {
+	if _, page, _ = b.get(c, "/backups"); !strings.Contains(page, "<strong>CT 105") {
 		t.Error("« Proposer à nouveau » ignoré")
 	}
 
@@ -104,25 +106,38 @@ func TestSauvegardesManuellesEtIgnorees(t *testing.T) {
 
 func TestInviteSupprime(t *testing.T) {
 	m := time.Unix(1_800_000_000, 0)
-	ids := map[string]bool{"105": true}
+	// pve1 et pve2 : un cluster ; seul : un Proxmox à part ; muet : sa liste n'est pas lue.
+	inv := invitesPVE{par: map[string]map[string]inviteVu{"pve1": {"105": {"ct", "web"}}, "pve2": {"106": {"vm", "bdd"}}, "seul": {"300": {"vm", "nas"}}},
+		cluster: map[string]string{"pve1": "maison", "pve2": "maison"},
+		tous:    map[string][]inviteVu{"105": {{"ct", "web"}}, "106": {{"vm", "bdd"}}, "300": {{"vm", "nas"}}}}
 	vieux := m.Add(-48 * time.Hour)
 	for _, c := range []struct {
-		nom     string
-		fin     time.Time
-		ids     map[string]bool
-		attendu bool
+		source, machine, nom string
+		fin                  time.Time
+		inv                  invitesPVE
+		attendu              bool
 	}{
-		{"backup NasOullins:ct-107", vieux, ids, true},
-		{"backup NasOullins:ct-105", vieux, ids, false},
-		{"backup NasOullins:ct-107", m.Add(-time.Hour), ids, false}, // récente : gardée
-		{`backup s3\x2doffsite:vm-107`, vieux, ids, true},
-		{"backup NasOullins:ct/107", vieux, ids, true},
-		{"backup NasOullins:host-nas", vieux, ids, false},
-		{"backup NasOullins:ct-107", vieux, map[string]bool{}, false}, // pas d'inventaire
-		{"garbage_collection NasOullins", vieux, ids, false},
+		{"pbs", "pbs", "backup principal:ct-107", vieux, inv, true},
+		{"pbs", "pbs", "backup principal:ct-105", vieux, inv, false},
+		{"pbs", "pbs", "backup principal:ct-107", m.Add(-time.Hour), inv, false}, // récente : gardée
+		{"pbs", "pbs", `backup s3\x2doffsite:vm-107`, vieux, inv, true},
+		{"pbs", "pbs", "backup principal:ct/107", vieux, inv, true},
+		{"pbs", "pbs", "backup principal:equipe:ct-107", vieux, inv, true}, // espace de noms
+		{"pbs", "pbs", "backup principal:host-nas", vieux, inv, false},
+		{"pbs", "pbs", "backup principal:ct-107", vieux, invitesPVE{}, false}, // pas d'inventaire
+		{"pbs", "pbs", "garbage_collection principal", vieux, inv, false},
+		// Proxmox VE (retour du 02/01) : ses VM et celles de son cluster.
+		{"pve", "pve1", "vzdump 109", vieux, inv, true},
+		{"pve", "pve1", "vzdump 109", m.Add(-time.Hour), inv, false},
+		{"pve", "pve1", "vzdump 105", vieux, inv, false},
+		{"pve", "pve1", "vzdump 106", vieux, inv, false}, // partie sur l'autre nœud
+		{"pve", "pve1", "vzdump 300", vieux, inv, true},  // ce numéro est à un autre Proxmox
+		{"pve", "muet", "vzdump 300", vieux, inv, false}, // liste pas lue : dans le doute, gardée
+		{"pve", "pve1", "vzdump", vieux, inv, false},
 	} {
-		if got := inviteSupprime(c.nom, c.fin, c.ids, m); got != c.attendu {
-			t.Errorf("%s : %v, attendu %v", c.nom, got, c.attendu)
+		d := &taches.Detectee{Machine: c.machine, Source: c.source, Nom: c.nom, Releve: taches.Releve{Fin: c.fin}}
+		if got := inviteSupprime(d, c.inv, m); got != c.attendu {
+			t.Errorf("%s, %s : %v, attendu %v", c.machine, c.nom, got, c.attendu)
 		}
 	}
 }

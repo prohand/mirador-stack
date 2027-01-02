@@ -36,8 +36,75 @@ type VMSauvegarde struct {
 	Duree   int     `json:"duree,omitempty"`  // secondes
 	Octets  float64 `json:"octets,omitempty"` // taille écrite ou transférée
 	Message string  `json:"message,omitempty"`
+	// Partie vraiment écrite sur le stockage, et taille de la VM ou du
+	// conteneur (SPEC § 626) ; Total à zéro : le journal ne le dit pas.
+	Envoye float64 `json:"envoye,omitempty"`
+	Total  float64 `json:"total,omitempty"`
 	// sansFin : ligne de début lue, pas encore de ligne de fin (lecture).
 	sansFin bool
+	lu      tailleLue
+}
+
+// tailleLue : ce que le journal dit de la taille d'une VM, ligne après ligne.
+//
+//	VM vers un PBS   : « using fast incremental mode (dirty-bitmap), 1.2 GiB
+//	                   dirty of 32.0 GiB total », « reused 30.9 GiB (96%) »,
+//	                   « transferred 1.24 GiB in 18 seconds » ;
+//	conteneur → PBS  : « root.pxar: had to backup 86 MiB of 1.2 GiB » par archive ;
+//	VM vers un dossier : « transferred 32.00 GiB », « archive file size: 4.12GB » ;
+//	conteneur → dossier : « Total bytes written: 1221120000 », puis l'archive.
+type tailleLue struct {
+	disque, lus, repris, archive float64
+	envoye, total                float64 // conteneur vers un PBS : somme des archives
+	pbs                          bool
+}
+
+// compter : taille envoyée et taille de la VM, d'après les lignes lues. Le
+// journal arrondit au centième : 10 Mo près pour des Go.
+func (v *VMSauvegarde) compter() {
+	x := v.lu
+	disque := max(x.disque, x.lus)
+	switch {
+	case x.total > 0:
+		v.Envoye, v.Total = x.envoye, x.total
+	case x.archive > 0 && disque > 0:
+		v.Envoye, v.Total = x.archive, disque
+	case x.archive == 0 && x.pbs && x.lus > 0:
+		if x.repris > disque { // ligne « dirty » pas lue (journal trop long)
+			disque = x.lus + x.repris
+		}
+		v.Envoye, v.Total = min(x.lus, max(0, disque-x.repris)), disque
+	}
+	// Vers un PBS, la quantité lue change d'un jour à l'autre (tout après un
+	// redémarrage de la VM, sinon le peu qui a changé) : « Taille en baisse »
+	// partait à tort. La taille de la VM, elle, ne bouge pas.
+	if v.Total > 0 && x.archive == 0 {
+		v.Octets = v.Total
+	}
+}
+
+// lireTaille : une ligne du journal qui parle de taille.
+func (v *VMSauvegarde) lireTaille(l string) {
+	if m := reTaille.FindStringSubmatch(l); m != nil {
+		v.Octets = tailleOctets(m[1], m[2])
+	}
+	x := &v.lu
+	if m := reArchivePBS.FindStringSubmatch(l); m != nil {
+		x.envoye += tailleOctets(m[1], m[2])
+		x.total += tailleOctets(m[3], m[4])
+	} else if m := reTransfere.FindStringSubmatch(l); m != nil {
+		x.lus = tailleOctets(m[1], m[2])
+	} else if m := reRepris.FindStringSubmatch(l); m != nil {
+		x.repris, x.pbs = tailleOctets(m[1], m[2]), true
+	} else if m := reBitmap.FindStringSubmatch(l); m != nil {
+		x.disque, x.pbs = tailleOctets(m[1], m[2]), true
+	} else if m := reTailleArchive.FindStringSubmatch(l); m != nil {
+		x.archive = tailleOctets(m[1], m[2])
+	} else if m := reTar.FindStringSubmatch(l); m != nil {
+		x.disque = tailleOctets(m[1], "B")
+	} else if strings.Contains(l, "creating Proxmox Backup Server archive") {
+		x.pbs = true
+	}
 }
 
 // DetailSauvegarde : détail de la dernière exécution d'une sauvegarde vzdump.
@@ -79,6 +146,13 @@ var (
 	reFinVM    = regexp.MustCompile(`^INFO: Finished Backup of VM (\d+) \((\d+):(\d+):(\d+)\)`)
 	reEchecVM  = regexp.MustCompile(`^ERROR: Backup of VM (\d+) failed - (.+)$`)
 	reTaille   = regexp.MustCompile(`(?:archive file size:|transferred|had to backup)\s+([\d.]+)\s*([KMGT]i?B|B)\b`)
+	// Taille envoyée (SPEC § 626), voir tailleLue.
+	reArchivePBS    = regexp.MustCompile(`: had to (?:backup|upload) ([\d.]+) ([KMGT]i?B|B) of ([\d.]+) ([KMGT]i?B|B)\b`)
+	reTransfere     = regexp.MustCompile(`^INFO: transferred ([\d.]+) ([KMGT]i?B|B)\b`)
+	reRepris        = regexp.MustCompile(`^INFO: backup was done incrementally, reused ([\d.]+) ([KMGT]i?B|B)\b`)
+	reBitmap        = regexp.MustCompile(`\(dirty-bitmap\), .+ dirty of ([\d.]+) ([KMGT]i?B|B) total`)
+	reTailleArchive = regexp.MustCompile(`^INFO: archive file size: ([\d.]+)\s*([KMGT]i?B|B)\b`)
+	reTar           = regexp.MustCompile(`^INFO: Total bytes written: (\d+)\b`)
 )
 
 // cheminJournal : fichier du journal d'une tâche, d'après son UPID. Proxmox
@@ -213,7 +287,7 @@ func analyserPartieSauvegarde(d *DetailSauvegarde, b []byte, milieu bool) {
 					v.Nom = sansDebut.Nom
 				}
 				if sansDebut.Octets > 0 {
-					v.Octets = sansDebut.Octets
+					v.Octets, v.lu = sansDebut.Octets, sansDebut.lu
 				}
 			}
 		}
@@ -241,7 +315,7 @@ func analyserPartieSauvegarde(d *DetailSauvegarde, b []byte, milieu bool) {
 		case reDebutVM.MatchString(l):
 			m := reDebutVM.FindStringSubmatch(l)
 			if courante = vm(m[1]); courante != nil {
-				courante.Type, courante.sansFin = m[2], true
+				courante.Type, courante.sansFin, courante.lu = m[2], true, tailleLue{}
 			}
 		case reNomVM.MatchString(l):
 			if courante != nil {
@@ -254,6 +328,7 @@ func analyserPartieSauvegarde(d *DetailSauvegarde, b []byte, milieu bool) {
 				mi, _ := strconv.Atoi(m[3])
 				s, _ := strconv.Atoi(m[4])
 				v.OK, v.Duree = true, h*3600+mi*60+s
+				v.compter()
 			}
 			courante = nil
 		case reEchecVM.MatchString(l):
@@ -264,9 +339,7 @@ func analyserPartieSauvegarde(d *DetailSauvegarde, b []byte, milieu bool) {
 			courante = nil
 		default:
 			if courante != nil {
-				if m := reTaille.FindStringSubmatch(l); m != nil {
-					courante.Octets = tailleOctets(m[1], m[2])
-				}
+				courante.lireTaille(l)
 			}
 		}
 	}

@@ -56,7 +56,7 @@
       if (!titre && !c.textContent.trim() && c.querySelector("input[type=checkbox]")) { place = "choix"; }
       else if (!titre && pastilleSeule(c) && ligne.cells[i + 1] && !ligne.cells[i + 1].querySelector("select, input:not([type=checkbox])")) { place = "etat"; }
       else if (!titre) { place = "titre"; titre = true; }
-      else if (c.querySelector(":scope > .menu-action, :scope > .valeur-carte > .menu-action")) { place = "menu"; }
+      else if (c.querySelector(":scope > .menu-action:not(.menu-frise), :scope > .valeur-carte > .menu-action:not(.menu-frise)")) { place = "menu"; }
       else if (tete.cells[i] && tete.cells[i].hasAttribute("data-etat") && !c.hasAttribute("data-long") && !c.querySelector(".frise-tache, .btn-erreur")) { place = "etat"; }
       else if (c.hasAttribute("data-rien") || vide(c)) { place = "vide"; }
       if (place) { c.setAttribute("data-place", place); }
@@ -86,7 +86,8 @@
             if (!c.hasAttribute("data-label")) { c.setAttribute("data-label", noms[i] || ""); }
             // Texte long (phrase de l'audit, résumé…) : titre au-dessus,
             // texte sur toute la largeur, au lieu d'une colonne étroite.
-            if (i > 0 && c.textContent.trim().length > 36 && !c.querySelector(".menu-action")) { c.setAttribute("data-long", ""); }
+            var frise = c.querySelector(".frise-liste"); // liste repliée : ne compte pas
+            if (i > 0 && c.textContent.trim().length - (frise ? frise.textContent.length : 0) > 36 && !c.querySelector(".menu-action:not(.menu-frise)")) { c.setAttribute("data-long", ""); }
             // Plusieurs morceaux (texte + pastille, texte + lien) : regroupés
             // dans un seul bloc aligné à droite, sinon la carte les écarte
             // aux deux bords (« 0.5.0 ……… Mise à jour en échec »).

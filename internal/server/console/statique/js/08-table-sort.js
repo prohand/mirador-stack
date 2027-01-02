@@ -193,14 +193,25 @@
   }
   function lire(cle) { try { return window.localStorage.getItem(cle) || ""; } catch (e) { return ""; } }
   function ecrire(cle, v) { try { window.localStorage.setItem(cle, v); } catch (e) { /* rien */ } }
+  // Ligne de détail (data-suite, SPEC § 626) : elle suit la ligne du dessus,
+  // au tri comme au filtre ; son texte compte avec elle.
+  function suiteDe(l) { var s = l.nextElementSibling; return s && s.hasAttribute("data-suite") ? s : null; }
+  // texteDe : sans la liste repliée d'une frise (ses vieux échecs répondraient à « échec »).
+  function texteDe(l) {
+    var t = l ? l.textContent : "";
+    if (l) { l.querySelectorAll(".frise-liste").forEach(function (f) { t = t.replace(f.textContent, " "); }); }
+    return t;
+  }
+  function lignesDe(table) { return Array.prototype.filter.call(table.tBodies[0].rows, function (l) { return !l.hasAttribute("data-suite"); }); }
   function exclu(table) {
     return table.hasAttribute("data-sans-tri") || table.classList.contains("formulaire") || table.classList.contains("parc") ||
       table.closest("[data-alertes], [data-parc]") || table.querySelector("th[data-tri]") ||
-      !table.tHead || !table.tBodies[0] || table.tBodies[0].rows.length < 2 || table.tBodies[0].querySelector("td[colspan], th[colspan]");
+      !table.tHead || !table.tBodies[0] || lignesDe(table).length < 2 || table.tBodies[0].querySelector("tr:not([data-suite]) > :is(td, th)[colspan]");
   }
   function trier(table, cle) {
     var etat = lire(cle).split(":"), col = etat[0] === "" ? -1 : parseInt(etat[0], 10), sens = etat[1] === "desc" ? -1 : 1;
-    var corps = table.tBodies[0], lignes = Array.prototype.slice.call(corps.rows);
+    var corps = table.tBodies[0], lignes = lignesDe(table);
+    lignes.forEach(function (l) { l._suite = suiteDe(l); });
     lignes.sort(function (a, b) {
       if (col >= 0 && a.cells[col] && b.cells[col]) {
         var c = comparer(valeur(a.cells[col]), valeur(b.cells[col]));
@@ -208,7 +219,10 @@
       }
       return parseInt(a.getAttribute("data-rang-tri"), 10) - parseInt(b.getAttribute("data-rang-tri"), 10);
     });
-    lignes.forEach(function (l) { corps.appendChild(l); });
+    lignes.forEach(function (l) {
+      corps.appendChild(l);
+      if (l._suite) { corps.appendChild(l._suite); }
+    });
     var ths = table.tHead.rows[0].cells;
     for (var i = 0; i < ths.length; i++) {
       if (i === col) { ths[i].setAttribute("aria-sort", sens === 1 ? "ascending" : "descending"); }
@@ -274,7 +288,7 @@
     if (table.getAttribute("data-trie") || exclu(table)) { return; }
     table.setAttribute("data-trie", "1");
     var cle = "mirador.tri." + location.pathname + "." + nomTableau(table, n);
-    Array.prototype.forEach.call(table.tBodies[0].rows, function (l, i) { l.setAttribute("data-rang-tri", i); });
+    lignesDe(table).forEach(function (l, i) { l.setAttribute("data-rang-tri", i); });
     var ths = table.tHead.rows[0].cells, cols = [];
     Array.prototype.forEach.call(ths, function (th, i) {
       if (th.textContent.trim() === "" || th.querySelector("button, input, select, a")) { return; }
@@ -295,7 +309,7 @@
         trier(table, cle);
       });
     });
-    if (table.tBodies[0].rows.length >= 6 && !table.hasAttribute("data-sans-filtre")) {
+    if (lignesDe(table).length >= 6 && !table.hasAttribute("data-sans-filtre")) {
       var champ = document.createElement("input");
       champ.type = "search";
       champ.placeholder = T("Filtrer ce tableau…");
@@ -309,13 +323,14 @@
       avant.parentNode.insertBefore(champ, avant);
       champ.addEventListener("input", function () {
         var mots = champ.value.toLowerCase().split(/\s+/).filter(Boolean);
-        Array.prototype.forEach.call(table.tBodies[0].rows, function (l) {
-          var texte = l.textContent.toLowerCase();
+        lignesDe(table).forEach(function (l) {
+          var suite = suiteDe(l), texte = (texteDe(l) + " " + texteDe(suite)).toLowerCase();
           l.hidden = !mots.every(function (m) { return texte.indexOf(m) >= 0; });
+          if (suite) { suite.hidden = l.hidden; }
         });
       });
     }
-    if ((table.hasAttribute("data-cartes") || table.closest(".defile")) && table.tBodies[0].rows.length >= 3 && !table.hasAttribute("data-sans-menu-tri")) { menuTri(table, cle, cols); }
+    if ((table.hasAttribute("data-cartes") || table.closest(".defile")) && lignesDe(table).length >= 3 && !table.hasAttribute("data-sans-menu-tri")) { menuTri(table, cle, cols); }
     if (lire(cle)) { trier(table, cle); }
   }
   function tout() {

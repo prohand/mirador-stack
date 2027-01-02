@@ -64,6 +64,7 @@ type ligneSauv struct {
 	Fin            time.Time
 	Detail         string // « durée 12 min · 1 204 fichiers »
 	Taille         string
+	TailleSur      string // « / 32 Go » : taille des VM, quand l'agent la donne
 	ProchaineTexte string
 	EtatClasse     string // classe de la pastille : ok, erreur, attention, inconnu
 	EtatTexte      string
@@ -129,12 +130,6 @@ const (
 // Probleme : l'entretien demande un coup d'œil (échec, absent, ancien).
 func (e *entretienSauv) Probleme() bool { return e != nil && (!e.OK || e.Absent || e.Ancien) }
 
-// proposeeSauv : sauvegarde détectée sur une machine, pas encore suivie.
-type proposeeSauv struct {
-	tacheDetectee
-	Outil string
-}
-
 // machineSansSauv : machine avec agent sans aucune sauvegarde connue.
 type machineSansSauv struct{ Nom, Site, Motif string }
 
@@ -175,6 +170,7 @@ type vueSauvegardes struct {
 	Sites        []resumeSiteSauv
 	Groupes      []groupeSauv
 	Proposees    []proposeeSauv
+	Couvertes    []proposeeSauv // déjà dans une sauvegarde suivie (SPEC § 626)
 	// SPEC § 238 : détectées masquées (VM ou CT supprimé, ou « Ignorer »).
 	NbSupprimees int
 	Ignorees     []proposeeIgnoree
@@ -354,6 +350,12 @@ func ligneDeTache(q *req, l ligneTache, site string, mots []string) ligneSauv {
 	x.Detail = strings.Join(det, " · ")
 	if o, ok := r.Taille(); ok {
 		x.Taille = q.V(tailleGrande(o))
+	}
+	if t, ok := r.TailleVMs(); ok {
+		x.TailleSur = "/ " + q.V(tailleGrande(t))
+		if x.Taille == "" { // rien n'a changé dans aucune VM
+			x.Taille = q.V(tailleGrande(0))
+		}
 	}
 	return x
 }
@@ -618,43 +620,6 @@ func couvertes(lignes []ligneSauv, det map[string]*taches.Detectee, mots []strin
 	return out
 }
 
-// invitesConnus : numéros des VM et CT connus de Proxmox VE (inventaire des
-// agents). Vide si aucun Proxmox n'est suivi : rien n'est alors masqué.
-func (c *Console) invitesConnus(ctx context.Context, t time.Time) map[string]bool {
-	ids := map[string]bool{}
-	if ech, err := c.instantParc(ctx, `max by (id) (mirador_pve_invite_info)`, t); err == nil {
-		for _, e := range ech {
-			ids[e.Etiquettes.Get("id")] = true
-		}
-	}
-	return ids
-}
-
-// inviteSupprime : « backup NasOullins:ct-107 » (tâche PBS) concerne-t-elle
-// une VM ou un CT qui n'existe plus ? Oui si Proxmox est suivi, que ce
-// numéro n'y est plus, et que la dernière sauvegarde date de plus de 36 h
-// (une sauvegarde quotidienne manquée). La condition d'âge protège un PBS
-// qui reçoit aussi les sauvegardes d'un Proxmox non suivi par mirador :
-// ses sauvegardes récentes restent visibles.
-func inviteSupprime(nom string, fin time.Time, ids map[string]bool, t time.Time) bool {
-	typ, id, ok := strings.Cut(nom, " ")
-	if !ok || typ != "backup" || len(ids) == 0 {
-		return false
-	}
-	_, groupe, ok := strings.Cut(taches.Desechapper(id), ":")
-	if !ok {
-		return false
-	}
-	genre, num, ok := strings.Cut(groupe, "-") // « ct-107 » (le / de ct/107 devient -)
-	if !ok {
-		genre, num, ok = strings.Cut(groupe, "/")
-	}
-	if !ok || (genre != "ct" && genre != "vm") || num == "" || strings.Trim(num, "0123456789") != "" {
-		return false
-	}
-	return !ids[num] && (fin.IsZero() || t.Sub(fin) > pbsRetard)
-}
-
 // manuellesVue : machines sauvegardées à la main, à refaire en premier.
 func manuellesVue(cv reglageCouverture, sites map[string]string, t time.Time) []machineManuelle {
 	var out []machineManuelle
@@ -719,23 +684,7 @@ func (c *Console) donneesVueSauvegardes(q *req) vueSauvegardes {
 	toutes = append(toutes, c.fichiersSauv(ctx, q, parc.site)...)
 	cv := c.lireCouverture(ctx)
 	invites := c.invitesConnus(ctx, q.t)
-	for _, x := range append(append([]tacheDetectee{}, dt.Detectees...), dt.DuSysteme...) {
-		if o, ok := taches.Reconnue(x.Source, x.Nom, mots); ok && !x.Systeme {
-			// SPEC § 238 : ignorée par l'utilisateur, ou sauvegarde PBS d'une
-			// VM ou d'un CT qui n'existe plus (CT 107 supprimé, retour du 18/12).
-			if _, ignoree := cv.Ignorees[taches.CleAgent(x.Machine, x.Source, x.Nom)]; ignoree {
-				continue
-			}
-			if x.Source == "pbs" && inviteSupprime(x.Nom, x.Fin, invites, q.t) {
-				d.NbSupprimees++
-				continue
-			}
-			if o == "" {
-				o = x.SourceTexte
-			}
-			d.Proposees = append(d.Proposees, proposeeSauv{tacheDetectee: x, Outil: o})
-		}
-	}
+	d.proposerSauvegardes(q, dt, cv, invites, mots)
 	for _, x := range cv.Ignorees {
 		d.Ignorees = append(d.Ignorees, x)
 	}
@@ -952,7 +901,7 @@ func avecDerniere(hist []taches.Execution, r taches.Releve) []taches.Execution {
 			return hist
 		}
 	}
-	return append(append([]taches.Execution(nil), hist...), taches.Execution{Fin: r.Fin, Code: r.Code})
+	return append(append([]taches.Execution(nil), hist...), taches.Execution{Debut: r.Debut, Fin: r.Fin, Code: r.Code})
 }
 
 // reussies24 : exécutions réussies terminées dans les dernières 24 h.
@@ -1153,6 +1102,8 @@ func (c *Console) postVueSauvegardes(q *req) {
 			msg = x.Nom + " : ignorée"
 			_ = Auditer(ctx, c.db, q.qui(), "sauvegarde_ignoree", x.Machine+" "+x.Nom, "", "", q.ip.String(), q.t)
 		}
+	case "suivre_lot":
+		msg, err = c.suivreLot(q, f)
 	case "reprendre_proposee":
 		var cv reglageCouverture
 		if cv, err = c.lireCouvertureSur(ctx); err != nil {
@@ -1267,7 +1218,7 @@ func (c *Console) postVueSauvegardes(q *req) {
 		vers = "/backups#essais"
 	case "lieu":
 		vers = "/backups#hors-site"
-	case "ignorer_proposee", "reprendre_proposee":
+	case "ignorer_proposee", "reprendre_proposee", "suivre_lot":
 		vers = "/backups#proposees"
 	}
 	c.retour(q, vers, err, msg)

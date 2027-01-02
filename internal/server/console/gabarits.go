@@ -546,18 +546,9 @@ func fonctionsFR() template.FuncMap {
 		"tacheParDefaut": func() taches.Tache {
 			return taches.Tache{Source: taches.SourcePing, Periode: 24 * time.Hour, Marge: time.Hour, Gravite: "warning"}
 		},
-		// nom (facultatif) : montré dans « Nom affiché » (« vide = nom
-		// d'origine (…) ») du formulaire « Suivre ».
-		"tacheDetecteeDefaut": func(source string, nom ...string) taches.Tache {
-			t := taches.Tache{Source: source, Periode: 24 * time.Hour, Marge: 2 * time.Hour, Gravite: "warning"}
-			if len(nom) > 0 {
-				t.Nom = nom[0]
-			}
-			if source == "systemd" {
-				t.Periode, t.Marge = 0, time.Hour
-			}
-			return t
-		},
+		"tacheDetecteeDefaut": tacheDetecteeDefaut,
+		// recul : rang compté depuis la fin (frise lue de la plus récente).
+		"recul": func(l []caseFriseTache, i int) int { return len(l) - 1 - i },
 		// majuscule : accepte aussi un texte traduit ({{majuscule (t "…")}}).
 		"valeurCourte": valeurCourte,
 		"majuscule": func(v any) any {

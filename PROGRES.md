@@ -424,7 +424,16 @@
 - **Mail piégé** : pic de 998 à 71 Mo. **Navigateur** : Alertes, 60 mises à jour, 37 358 → 5 530 éléments ; Requêtes HTTP en direct, 95 → 23 % de processeur.
 - **Arrêts brutaux** : 80 pendant une migration (5 refus de démarrer sur 30 avant, aucun après), 27 pendant une sauvegarde, 14 en marche : aucune base ni archive abîmée.
 - **Requêtes en rafale** : 2,4 millions de demandes refusées en 5 min en plus des pages ouvertes, mémoire de 195 à 203 Mo, aucune erreur du serveur.
+- **Marche continue** : 30 min de pages ouvertes sans arrêt (19 823 réponses, 15 535 demandes en trop refusées). Mémoire de 180 à 202 Mo sans monter, 8 fils, 152 à 170 fichiers ouverts, aucune erreur. Prévue pour 70 min, coupée par un redémarrage de la machine d'essai.
+- **20 onglets ouverts sur 200 machines** : avec 300 Mo et un cœur, pages abandonnées au bout de 60 s avant, 23 à 35 s maintenant ; avec 600 Mo, 22 à 43 s avant, 6,6 à 17 s maintenant. Pour 200 machines, compter 768 Mo pour le conteneur et `GOMEMLIMIT=600MiB`.
 - **À mettre à jour** : le serveur, les agents et le collecteur. `mirador-blocage` suit l'agent s'il est déjà en version 6, sinon le relancer à la main. Recharger une fois les écrans muraux et les pages de statut déjà ouverts.
+
+## Page Sauvegardes : doublons, VM supprimées, tailles justes, suivi groupé (SPEC § 626) **[À valider]**
+
+- Les sept points demandés, plus les VM supprimées encore proposées et `proxmox-backup-daily-update` prise pour une sauvegarde.
+- **Mesures** : tri des doublons, 17 ms et 10 Mo demandés pour 2 000 VM sur 20 nœuds avec 30 nuits d'historique. Agent : deux séries de plus par VM sauvegardée, aucune lecture de plus. Disque : rien.
+- **Vérifié** : neuf apparences de jour et de nuit, à 390, 768, 1024 et 1400 px, historique ouvert compris ; impression.
+- **À mettre à jour** : le serveur ; les agents des nœuds Proxmox VE pour voir « envoyé / total » (sans cela, la taille reste comme avant).
 
 ## Prochaine étape
 
@@ -432,8 +441,8 @@ Mise à jour le 02/01. Les 7 étapes du plan sont validées (26/11) ; depuis, ch
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563), 0.58.0 (30/12, SPEC § 564 à 566), 0.59.0 (31/12, SPEC § 567 à 581), 0.60.0 (01/01, SPEC § 582 à 597), 0.60.1 (01/01, SPEC § 598), 0.61.0 (01/01, SPEC § 599 à 605), 0.62.0 (01/01, SPEC § 606), 0.63.0 (01/01, SPEC § 607 et 608), 0.64.0 (01/01, SPEC § 609), 0.65.0 (02/01, SPEC § 610 à 615), 0.66.0 (02/01, SPEC § 616 à 621), 0.67.0 (02/01, SPEC § 622) et 0.67.1 (02/01, SPEC § 623 et 624). Le détail des versions est dans les Releases GitHub.
 - **Nouvelle clé de signature** : les 25 machines du parc ont la nouvelle clé (01/01). La première clé reste en service jusqu'à l'étape 5 du § 577 (automne 2027), pas encore demandée.
-- **À publier** : SPEC § 625.
-- **À valider** : SPEC § 622 à 625. § 491 à 581 sont validés le 31/12, § 599 à 609 le 01/01, § 582 à 598 et § 610 à 621 le 02/01.
+- **À publier** : SPEC § 625 et 626.
+- **À valider** : SPEC § 622 à 626. § 491 à 581 sont validés le 31/12, § 599 à 609 le 01/01, § 582 à 598 et § 610 à 621 le 02/01.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.
