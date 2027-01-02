@@ -334,6 +334,7 @@
 ## Thème « Leazone » (SPEC § 613) **[À valider]**
 
 - Neuvième thème : menu bleu nuit, fond gris-bleu pâle, police Atkinson. Dans Mon compte › Apparence.
+- Graphiques aux couleurs de Leazone, avec son dégradé sous une courbe seule.
 - **Mesures** : 33 Ko de police, seulement avec ce thème ; RAM du serveur : deux fois cette taille au plus. CPU et disque inchangés.
 - **À mettre à jour** : le serveur seulement.
 

@@ -6075,7 +6075,8 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
 /* --- Leazone (SPEC § 613) : couleurs et police du projet Leazone (demande de son
    auteur) : menu bleu nuit de jour comme de nuit, fond gris-bleu très pâle, cadres fins.
    Police Atkinson Hyperlegible (le 0 et le O, le 1, le l et le I ne se confondent pas),
-   chargée seulement avec ce thème. Les deux blocs de nuit restent identiques (testé). --- */
+   chargée seulement avec ce thème. Courbes : les six couleurs de Leazone dans son ordre,
+   plus deux choisies pour s'en distinguer (daltoniens compris), et un dégradé sous une courbe seule. Les deux blocs de nuit restent identiques (testé). --- */
 @font-face { font-family: "Atkinson Next"; font-weight: 200 800; font-display: swap; src: url("/static/polices/atkinson-next.woff2") format("woff2"); }
 :root[data-apparence="leazone"] {
   --fond: #F3F6F9; --carte: #FFFFFF; --survol: #EBEFF3; --entete-table: #F2F4F7; --texte: #111924; --doux: #464E59; --pale: #59616D;
@@ -6086,6 +6087,8 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
   --menu: #17263B; --menu-bord: #334053; --menu-champ: #273549; --menu-texte: #FAFBFC; --menu-doux: #D8DFE8; --menu-pale: #A2ABB8; --menu-actif: #274064; --menu-seg: #274064;
   --rayon: 12px; --relief-1: none; --relief-2: 0 1px 3px rgba(15, 23, 42, .08); --relief-menu: none; --relief-barre: none;
   --titres: "Atkinson Next", system-ui, sans-serif;
+  --serie-1: #257DE0; --serie-2: #F47230; --serie-3: #00B894; --serie-4: #8B5CF6; --serie-5: #E11D48; --serie-6: #64748B; --serie-7: #3F6212; --serie-8: #C026A3;
+  --courbe-degrade: 1;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-apparence="leazone"]:not([data-theme="clair"]) {
@@ -6095,6 +6098,7 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
     --ok: #43D58F; --ok-fond: #143135; --attention: #F2AF48; --attention-fond: #312E2B; --attention-trait: #F2AF48; --erreur: #FF6467; --erreur-fond: #2E212F; --info: #48B1F8; --info-fond: #142C43;
     --ombre-texte: #F2AF48; --ombre-fond: #312E2B; --ombre-bord: #514430;
     --menu: #030814; --menu-bord: #152031; --menu-champ: #151924; --menu-texte: #FAFBFC; --menu-doux: #DADEE5; --menu-pale: #9EA2AA; --menu-actif: #1B487C; --menu-seg: #1B487C;
+    --serie-1: #338CED; --serie-2: #E76624; --serie-3: #00A888; --serie-4: #9D7AF7; --serie-5: #F43F5E; --serie-6: #94A3B8; --serie-7: #A3C93A; --serie-8: #F08BE0;
   }
 }
 :root[data-apparence="leazone"][data-theme="sombre"] {
@@ -6104,6 +6108,7 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
     --ok: #43D58F; --ok-fond: #143135; --attention: #F2AF48; --attention-fond: #312E2B; --attention-trait: #F2AF48; --erreur: #FF6467; --erreur-fond: #2E212F; --info: #48B1F8; --info-fond: #142C43;
     --ombre-texte: #F2AF48; --ombre-fond: #312E2B; --ombre-bord: #514430;
     --menu: #030814; --menu-bord: #152031; --menu-champ: #151924; --menu-texte: #FAFBFC; --menu-doux: #DADEE5; --menu-pale: #9EA2AA; --menu-actif: #1B487C; --menu-seg: #1B487C;
+    --serie-1: #338CED; --serie-2: #E76624; --serie-3: #00A888; --serie-4: #9D7AF7; --serie-5: #F43F5E; --serie-6: #94A3B8; --serie-7: #A3C93A; --serie-8: #F08BE0;
 }
 :root[data-apparence="leazone"] body { font-family: "Atkinson Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 :root[data-apparence="leazone"] h1 { font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }

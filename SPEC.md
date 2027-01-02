@@ -2121,9 +2121,10 @@ Neuvième thème, aux couleurs du projet Leazone, du même auteur. Maquette mont
 
 - **Repris de Leazone** : menu bleu nuit de jour comme de nuit, fond gris-bleu très pâle, cadres blancs à bord fin, même bleu, mêmes couleurs d'état, même police. Les couleurs ont été converties une par une. Les huit autres thèmes ne changent pas.
 - **Police** : Atkinson Hyperlegible Next (licence OFL, texte joint), servie par Mirador. Les adresses et les lignes de logs gardent la police à chasse fixe du système.
+- **Graphiques** (demande du 02/01, acceptée) : les six couleurs de courbes de Leazone, dans son ordre, de jour et de nuit. Mirador en utilise huit : un olive et un magenta sont ajoutés, choisis par calcul pour se distinguer de leurs voisines, daltoniens compris. Une courbe seule a le dégradé de Leazone (28 % en haut, 2 % en bas). À plusieurs courbes, rien ne change : pas de fond, ou la teinte unie des aires empilées.
 - **Où** : Mon compte › Apparence, pour son compte seulement. Jour, Nuit et Auto marchent comme pour les autres.
 
-**Limites** : le logo reste celui de Mirador. **Menaces** : rien de nouveau (fichier statique, choix pris dans une liste fermée). **Coût** : 33 Ko de police, chargés seulement avec ce thème (Inter n'est alors plus demandée d'avance) ; environ 5,5 Ko de feuille de style avant compression. **Tests** : `TestApparences`, `TestContrastesApparences`, `TestThemes289` ; essai dans un navigateur aux quatre largeurs, de jour et de nuit.
+**Limites** : le logo reste celui de Mirador. L'orange et le vert de Leazone sont un peu clairs sur fond blanc (2,9 et 2,5 pour 1) : le nom et la valeur restent écrits dans la légende. Sa cinquième couleur est proche du rouge des erreurs. **Menaces** : rien de nouveau (fichier statique, choix pris dans une liste fermée). **Coût** : 33 Ko de police, chargés seulement avec ce thème (Inter n'est alors plus demandée d'avance) ; environ 5,5 Ko de feuille de style avant compression. **Tests** : `TestApparences`, `TestContrastesApparences`, `TestThemes289`, `TestCourbesLeazone` ; essai dans un navigateur aux quatre largeurs, de jour et de nuit.
 
 ## 614. Revue de bugs du 02/01 : les 72 autres (demande du 02/01) **[À valider]**
 

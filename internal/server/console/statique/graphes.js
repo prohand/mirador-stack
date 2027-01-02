@@ -97,6 +97,21 @@ var mettre = function (t) {
     return /^#[0-9a-fA-F]{6}$/.test(c) ? c : couleurSerie(i);
   }
 
+  // Sous une courbe seule (SPEC § 613) : teinte unie, ou dégradé qui s'efface vers
+  // le bas si le thème le demande (--courbe-degrade: 1, thème « Leazone »).
+  function fondCourbe(c) {
+    if (getComputedStyle(document.documentElement).getPropertyValue("--courbe-degrade").trim() !== "1") { return c + "22"; }
+    return function (u, si) {
+      var haut = u.valToPos(u.series[si].max, "y", true), bas = u.valToPos(0, "y", true);
+      // Pas encore de tracé (légende), ou courbe toujours à zéro : teinte unie.
+      if (!isFinite(haut) || !isFinite(bas) || bas - haut < 1) { return c + "22"; }
+      var g = u.ctx.createLinearGradient(0, haut, 0, bas);
+      g.addColorStop(0, c + "47"); // 28 %
+      g.addColorStop(1, c + "05"); // 2 %
+      return g;
+    };
+  }
+
   // Dates en français (légende au survol, axe des temps), ou en anglais.
   var MOIS = EN ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
     : ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
@@ -839,7 +854,7 @@ var mettre = function (t) {
     d.series.forEach(function (s, i) {
       var c = couleurs[i];
       series.push({ label: s.nom, stroke: c, width: empile ? 1 : 1.75, spanGaps: false, show: !cachees[s.nom],
-        fill: fourchette ? function () { return null; } : empile ? function (u, si) { return si === premiere ? c + "55" : null; } : (seule ? c + "22" : undefined),
+        fill: fourchette ? function () { return null; } : empile ? function (u, si) { return si === premiere ? c + "55" : null; } : (seule ? fondCourbe(c) : undefined),
         value: function (u, x, si, k) {
           var v = k === null || k === undefined ? x : s.v[k];
           if (v === null && d.calme && d.calme.indexOf(k) >= 0) { return d.sans_duree && d.sans_duree.indexOf(k) >= 0 ? T("sans durée") : T("aucune requête"); }
