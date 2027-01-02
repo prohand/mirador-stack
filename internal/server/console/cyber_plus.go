@@ -90,10 +90,24 @@ func (c *Console) ecrireEchecs(ctx context.Context, t time.Time) {
 	if len(lot) == 0 {
 		return
 	}
+	// Page quittée ou serveur qui s'arrête : le lot est écrit quand même.
+	ctx, fin := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer fin()
 	err := c.ecrireLotEchecs(ctx, lot, t)
-	if err != nil {
-		c.journal.Warn("connexions ratées : écriture impossible", "erreur", err)
+	if err == nil {
+		return
 	}
+	c.journal.Warn("connexions ratées : écriture impossible", "erreur", err)
+	// Remis en attente, pour la minute suivante.
+	c.echecs.mu.Lock()
+	defer c.echecs.mu.Unlock()
+	for ip, x := range c.echecs.attente {
+		y, vu := lot[ip]
+		if vu || len(lot) < maxEchecsAttente {
+			lot[ip] = echecAdresse{x.n + y.n, max(x.le, y.le)}
+		}
+	}
+	c.echecs.attente = lot
 }
 
 func (c *Console) ecrireLotEchecs(ctx context.Context, lot map[string]echecAdresse, t time.Time) error {

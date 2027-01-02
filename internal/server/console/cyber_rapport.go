@@ -127,7 +127,10 @@ func (c *Console) figerRapport(ctx context.Context, t time.Time) error {
 	if err != nil {
 		return err
 	}
-	if !avant.Fini && t.Sub(debut) < delaiFiger {
+	// Les jours sont comptés en UTC : à Paris, le mois finit une à deux heures
+	// avant son dernier jour. Attendre la fin des deux.
+	finUTC := time.Date(debut.Year(), debut.Month(), 1, 0, 0, 0, 0, time.UTC)
+	if !avant.Fini && !t.Before(finUTC) && t.Sub(debut) < delaiFiger {
 		var depuis int64
 		if _, err := lireJSONReglage(ctx, c.db, clePointsDepuis, &depuis); err != nil {
 			return err
@@ -337,7 +340,13 @@ func (c *Console) moisAvant(ctx context.Context, l i18n.Langue, mois string, enc
 	a.Nom, a.Ouverts = nomMois(l, m), r.Ouverts
 	dernier := "31"
 	if encours {
-		dernier = t.UTC().Format("02")
+		// Jours en UTC : à Paris, le mois commence avant son premier jour.
+		switch u := t.UTC().Format("2006-01"); {
+		case u < mois:
+			dernier = "00"
+		case u == mois:
+			dernier = t.UTC().Format("02")
+		}
 	} else {
 		a.Regles, a.Apparus, a.Alertes, a.Changements = r.NbRegles, r.Apparus, r.Alertes, r.Changements
 		if r.Delai > 0 {

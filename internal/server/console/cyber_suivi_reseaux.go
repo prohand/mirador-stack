@@ -103,14 +103,15 @@ func (c *Console) tourReseauxSuivis(ctx context.Context, t time.Time) error {
 		return err
 	}
 	auj := debutJour(t)
-	debut := auj + 86400
+	debut, aCompter := auj+86400, false
 	for _, r := range l {
-		if t.Sub(time.Unix(r.Vu, 0)) > rythmeSuivi {
-			debut = min(debut, max(r.lendemain(), auj-(joursCompares-1)*86400))
-		}
+		// Tous sont recomptés ensemble : la lecture part du plus ancien, même
+		// s'il n'est pas encore à refaire (sinon il retombait à zéro).
+		debut = min(debut, max(r.lendemain(), auj-(joursCompares-1)*86400))
+		aCompter = aCompter || r.lendemain() <= auj && t.Sub(time.Unix(r.Vu, 0)) > rythmeSuivi
 	}
 	comptes := map[string]reseauSuivi{}
-	if debut <= auj && c.etatReseaux().Prete {
+	if aCompter && c.etatReseaux().Prete {
 		bloquees, err := c.listeBlocage(ctx, t)
 		if err != nil {
 			return err
