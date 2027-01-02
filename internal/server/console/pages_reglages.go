@@ -11,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"math"
 	"mirador-stack/internal/server/ingestion"
 	"net/http"
 	"net/url"
@@ -1139,18 +1140,12 @@ func (c *Console) postAgents(q *req) {
 				case "liste":
 					sep := ","
 					if ch.Nom == "masquage_perso" {
-						sep = "\n"
+						sep = "\n" // comme l'essai (postTestMasquage)
 					}
-					l := []string{}
 					if v == q.T("rien") {
 						v = "" // liste vide réglée ici : rien n'est hérité
 					}
-					for _, e := range strings.Split(v, sep) {
-						if e = strings.TrimSpace(e); e != "" {
-							l = append(l, e)
-						}
-					}
-					doc[ch.Nom] = l
+					doc[ch.Nom] = append([]string{}, decouperListe(v, sep)...) // jamais null
 				default:
 					doc[ch.Nom] = v
 				}
@@ -1165,6 +1160,28 @@ func (c *Console) postAgents(q *req) {
 	c.retour(q, vers, err, "configuration enregistrée : les agents la prennent à leur prochaine demande (5 min au plus)")
 }
 
+// lireNombre : nombre saisi, virgule permise. « NaN » et « Inf », que Go sait
+// lire, passent à travers les contrôles de bornes et cassent le JSON : refusés.
+func lireNombre(s string) (float64, error) {
+	v, err := strconv.ParseFloat(strings.Replace(strings.TrimSpace(s), ",", ".", 1), 64)
+	if err == nil && (math.IsNaN(v) || math.IsInf(v, 0)) {
+		err = errors.New("nombre attendu")
+	}
+	return v, err
+}
+
+// decouperListe : valeurs séparées par sep, sans les vides. Les règles de
+// masquage vont par ligne : un espace ou une virgule en font partie.
+func decouperListe(v, sep string) []string {
+	var l []string
+	for _, e := range strings.Split(v, sep) {
+		if e = strings.TrimSpace(e); e != "" {
+			l = append(l, e)
+		}
+	}
+	return l
+}
+
 // postTestMasquage : « je colle une ligne, je vois le résultat » (brief), avec
 // le code de masquage de l'agent lui-même.
 // Un essai à la fois par compte (SPEC § 305).
@@ -1175,7 +1192,7 @@ func (c *Console) postTestMasquage(q *req) {
 	if len(d.Ligne) > 4096 {
 		d.Ligne = d.Ligne[:4096]
 	}
-	m, err := logs.NewMasqueur(q.r.PostForm["modeles"], f.liste("perso"))
+	m, err := logs.NewMasqueur(q.r.PostForm["modeles"], decouperListe(q.r.PostFormValue("perso"), "\n"))
 	if err != nil {
 		c.flash(q, "", err.Error())
 	} else {
