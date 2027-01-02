@@ -66,7 +66,7 @@
     var code = f.querySelector('input[type="hidden"][name="code"]');
     if (code) { code.value = ""; }
     texte.textContent = "";
-    suite = function () { f.requestSubmit(b); };
+    suite = function () { envoyerForm(f, b); };
     if (!boite.open) { boite.showModal(); }
     reessayer.focus();
   }
@@ -85,13 +85,15 @@
     e.stopImmediatePropagation();
     if (enCours.get(f)) { return; } // second clic
     enCours.set(f, "essai");
+    f.setAttribute("aria-busy", "true"); // son bloc n'est pas remplacé (pageRetenue)
     attentePage.partir();
     joignable().then(function (la) {
       enCours.delete(f);
+      f.removeAttribute("aria-busy");
       attentePage.arreter();
       if (!la) { prevenir(f, b); return; }
       enCours.set(f, "bon");
-      f.requestSubmit(b);
+      envoyerForm(f, b);
       // Champ refusé par le navigateur : l'envoi n'est pas parti.
       if (enCours.get(f) === "bon") { enCours.delete(f); }
     });

@@ -18,6 +18,7 @@ const http = require("node:http");
 const http2 = require("node:http2");
 const os = require("node:os");
 const path = require("node:path");
+const vm = require("node:vm");
 const playwright = require("playwright");
 const controles = require("./controles.js");
 
@@ -412,8 +413,10 @@ async function gestes(nav, navigateur, etat, base, alerte) {
   // Flux remplacé par un faux : l'essai choisit ce qui arrive, et quand.
   await p.addInitScript(() => {
     window.fauxFlux = [];
+    window.fluxChangements = []; // ceux de /changes : window.annoncer("sondes")
+    window.annoncer = (sujets) => window.fluxChangements.forEach((x) => (x.suite.change || []).forEach((f) => f({ data: sujets })));
     window.EventSource = class {
-      constructor(u) { this.readyState = 1; this.suite = {}; if (!String(u).startsWith("/changes")) { window.fauxFlux.push(this); } }
+      constructor(u) { this.readyState = 1; this.suite = {}; (String(u).startsWith("/changes") ? window.fluxChangements : window.fauxFlux).push(this); }
       addEventListener(n, f) { (this.suite[n] = this.suite[n] || []).push(f); }
       close() { this.readyState = 2; }
       emettre(n, d) { (this.suite[n] || []).forEach((f) => f({ data: JSON.stringify(d) })); }
@@ -463,7 +466,120 @@ async function gestes(nav, navigateur, etat, base, alerte) {
     const csv = fs.readFileSync(await fichier.path(), "utf8").split("\r\n");
     if (!/^.?Heure;Machine;Site;Méthode;/.test(csv[0]) || !/;web1;site\.example\.org;GET;\/p1;200;100;/.test(";" + csv[1].replace(/^[^;]*;/, ""))) { throw new Error("export : " + csv.slice(0, 2).join(" / ")); }
   });
+  // Mise à jour en fond (SPEC § 625) : jamais pendant une saisie, une lecture
+  // ou une recherche. enFond : ce que la page relue en fond reçoit à la place.
+  let enFond = null;
+  await p.route((u) => u.pathname === "/probes", async (x) => {
+    if (!enFond || !x.request().headers()["x-mirador-fond"]) {
+      // Mode administration fermé : le code est demandé à chaque action.
+      const rep = await x.fetch();
+      await x.fulfill({ response: rep, body: (await rep.text()).replace(/data-mode-admin-reste="\d+"/, 'data-mode-admin-reste="0"') });
+      return;
+    }
+    const change = enFond;
+    enFond = null;
+    await change(x);
+  });
+  // blocChange : la liste des sondes a changé, ses lignes sont toutes neuves.
+  const blocChange = async (x) => {
+    const rep = await x.fetch();
+    await x.fulfill({ response: rep, body: (await rep.text()).replace(/id="sondes-liste"[^>]*>/, (d) => d + '<p class="essai-neuf"></p>') });
+  };
+  await essai("code 2FA demandé pendant une mise à jour du bloc", async () => {
+    await p.goto(base + "/probes");
+    await p.evaluate(() => { document.querySelector("#sondes-liste button[data-code]").click(); });
+    await p.waitForSelector("dialog[open]");
+    enFond = blocChange;
+    await p.evaluate(() => window.annoncer("sondes"));
+    await p.waitForTimeout(3500); // repris toutes les 2 s
+    if (await p.locator(".essai-neuf").count()) { throw new Error("bloc remplacé sous la boîte du code"); }
+    // Annulé : le bloc suit de nouveau.
+    await p.click("dialog[open] button.secondaire");
+    await p.waitForSelector(".essai-neuf", { state: "attached", timeout: 8000 });
+    // Formulaire parti quand même (autre cause) : la page le dit.
+    await p.evaluate(() => document.querySelector("#sondes-liste button[data-code]").click());
+    await p.waitForSelector("dialog[open]");
+    await p.evaluate(() => document.querySelector("#sondes-liste").replaceChildren());
+    await p.fill("dialog[open] input:not([hidden])", "000000");
+    await p.click("dialog[open] button:not(.secondaire)");
+    await p.waitForSelector("[data-envoi-perdu]");
+  });
+  await essai("texte sélectionné gardé pendant une mise à jour du bloc", async () => {
+    await p.goto(base + "/alerts");
+    const garde = await p.evaluate(async () => {
+      const z = document.querySelector("main [data-rafraichir]");
+      z.firstElementChild.temoin = true;
+      const vrai = window.fetch;
+      window.fetch = (u, o) => vrai(u, o).then(async (r) => String(u) === z.getAttribute("data-rafraichir") ? new Response('<p class="essai-neuf"></p>' + await r.text(), { status: 200 }) : r);
+      const l = z.querySelector("a[href]");
+      getSelection().selectAllChildren(l);
+      document.dispatchEvent(new Event("mirador:rafraichir"));
+      await new Promise((ok) => setTimeout(ok, 2500));
+      return !getSelection().isCollapsed && z.firstElementChild.temoin === true;
+    });
+    if (!garde) { throw new Error("sélection perdue"); }
+    await p.evaluate(() => getSelection().removeAllRanges());
+    await p.waitForSelector(".essai-neuf", { state: "attached", timeout: 8000 });
+  });
+  await essai("recherche pas effacée par une relecture lente", async () => {
+    await p.goto(base + "/probes");
+    let partie, lacher;
+    const enRoute = new Promise((ok) => { partie = ok; }), attendre = new Promise((ok) => { lacher = ok; });
+    enFond = async (x) => { const rep = await x.fetch(); partie(); await attendre; await x.fulfill({ response: rep }); };
+    await p.evaluate(() => window.annoncer("sondes"));
+    await enRoute;
+    await p.fill("input[data-envoi-frappe]", "zzz-rien");
+    await p.waitForFunction(() => /[?&]q=zzz-rien/.test(location.search));
+    lacher();
+    await p.waitForTimeout(700);
+    const lignes = await p.locator("#sondes-liste button[data-code]").count();
+    if (lignes) { throw new Error(`${lignes} boutons de sondes revenus : la recherche est effacée`); }
+  });
+  // Préchargement : aucun lien d'un bloc qui se remplace. Le navigateur garde
+  // en mémoire tout lien suivi, même retiré de la page (SPEC § 625).
+  await essai("liens des blocs en direct pas préchargés", async () => {
+    for (const u of ["/alerts", "/blocked-flows", "/web-traffic/requests"]) {
+      const rep = await p.goto(base + u), regles = (rep.headers()["speculation-rules"] || "").replace(/"/g, "");
+      const n = await p.evaluate(async (r) => {
+        const choix = (await (await fetch(r)).json()).prefetch[0].where.selector_matches;
+        return [document.querySelectorAll(choix).length, document.querySelectorAll(`:is([data-vivant], [data-rafraichir], [data-flux-fil], [data-rq-lignes]) :is(${choix})`).length];
+      }, regles);
+      if (!n[0] || n[1]) { throw new Error(`${u} : ${n[0]} liens suivis, dont ${n[1]} dans un bloc en direct`); }
+    }
+  });
+  // Écran mural après une mise à jour du serveur : rechargé une fois avec son
+  // nouveau style, pas en boucle si l'adresse change sans cesse.
+  await essai("écran mural rechargé après une mise à jour", async () => {
+    let version = 0, pages = 0;
+    await p.route((u) => u.pathname === "/wall", async (x) => {
+      if (x.request().isNavigationRequest()) { pages++; }
+      const rep = await x.fetch();
+      await x.fulfill({ response: rep, body: (await rep.text()).replace(/mirador\.css\?v=/, () => `mirador.css?essai=${version++}&v=`) });
+    });
+    await p.goto(base + "/wall");
+    await p.evaluate(() => { sessionStorage.clear(); window.memePage = true; });
+    await Promise.all([p.waitForEvent("load"), p.evaluate(() => window.annoncer("alertes"))]);
+    await p.waitForFunction(() => !window.memePage);
+    await p.evaluate(() => { window.memePage = true; window.annoncer("alertes"); });
+    await p.waitForTimeout(3000);
+    if (pages !== 2 || !await p.evaluate(() => window.memePage)) { throw new Error(`${pages} chargements de la page`); }
+    await p.evaluate(() => sessionStorage.clear());
+    await p.unroute((u) => u.pathname === "/wall").catch(() => {});
+  });
   await contexte.close();
+}
+
+// notificationTouchee : sw.js avec de fausses fenêtres (un navigateur piloté ne
+// peut pas toucher une notification). Rend ce qu'il a fait.
+async function notificationTouchee(code, lien, adresses) {
+  const fait = [], suite = {};
+  const fenetres = adresses.map((a) => ({ url: "https://mirador.example.org" + a, focus: async () => { fait.push("montre " + a); }, navigate: async (l) => { fait.push(`remplace ${a} par ${l}`); return null; } }));
+  const self = { addEventListener: (n, f) => { suite[n] = f; }, clients: { matchAll: async () => fenetres, openWindow: async (l) => { fait.push("ouvre " + l); } } };
+  vm.runInNewContext(code, { self, URL });
+  let fin;
+  suite.notificationclick({ notification: { close() {}, data: { lien } }, waitUntil: (x) => { fin = x; } });
+  await fin;
+  return fait.join();
 }
 
 (async () => {
@@ -471,6 +587,13 @@ async function gestes(nav, navigateur, etat, base, alerte) {
   const secret = await attendreDemo(), serveur = await ouvrirHTTPS();
   const base = "https://127.0.0.1:" + serveur.address().port;
   const ouverts = [];
+  // Notification touchée : la fenêtre déjà sur cette page, sinon une nouvelle ;
+  // jamais l'écran mural ni une page ouverte ailleurs (SPEC § 625).
+  const sw = await (await fetch(`http://${adresse}/sw.js`)).text();
+  for (const [fenetres, attendu] of [[["/wall", "/rules", "/alerts/12"], "montre /alerts/12"], [["/wall", "/rules/3/edit"], "ouvre /alerts/12"], [[], "ouvre /alerts/12"]]) {
+    const fait = await notificationTouchee(sw, "/alerts/12", fenetres);
+    if (fait !== attendu) { defaut("sw.js", fenetres.join(" "), `${fait} au lieu de ${attendu}`); }
+  }
   for (const nav of navigateurs) { // l'un après l'autre : un code 2FA chacun
     const navigateur = await playwright[nav].launch();
     const contexte = await navigateur.newContext({ ignoreHTTPSErrors: true, locale: "fr-FR" });

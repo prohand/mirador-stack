@@ -131,7 +131,7 @@
     } else {
       gestes.appendChild(bouton(T("Recharger la page"), "petit", function () { location.assign(url); }));
     }
-    gestes.appendChild(bouton(T("Enregistrer ma saisie"), "petit secondaire", function () { accepter(); f.requestSubmit(b); }));
+    gestes.appendChild(bouton(T("Enregistrer ma saisie"), "petit secondaire", function () { accepter(); envoyerForm(f, b); }));
     boite.appendChild(p);
     boite.appendChild(ul);
     boite.appendChild(gestes);
@@ -173,7 +173,7 @@
         departs.set(f, { etat: maintenant, url: d.url });
       }
       enCours.set(f, "bon");
-      f.requestSubmit(b);
+      envoyerForm(f, b);
       // Champ refusé par le navigateur : l'envoi n'est pas parti.
       if (enCours.get(f) === "bon") { enCours.delete(f); }
     });

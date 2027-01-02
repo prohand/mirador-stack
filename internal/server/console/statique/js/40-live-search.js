@@ -54,6 +54,7 @@
       })
       .then(function (html) {
         if (html === null || n !== numero) { return; } // une lettre de plus depuis
+        if (pageRetenue()) { minuterie = setTimeout(function () { chercher(c); }, 1000); return; } // formulaire en attente : plus tard
         // Lu par DOMParser : aucun script n'y est exécuté.
         var doc = new DOMParser().parseFromString(html, "text/html");
         var zones = document.querySelectorAll("main [data-zone-recherche]");

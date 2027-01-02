@@ -22,12 +22,12 @@
     var el = zone.querySelectorAll(f.sel)[f.rang];
     if (el && el.focus) { el.focus({ preventScroll: true }); }
   }
-  // occupe : saisie, menu ouvert (filtre et colonnes de la vue d'ensemble)
+  // occupe : formulaire qui attend (pageRetenue), saisie, menu ouvert (filtre et colonnes de la vue d'ensemble)
   // ou « Modifier la vue » dans la zone : pas de rechargement, il reviendra
   // au tour suivant.
   function occupe(z) {
     var actif = document.activeElement;
-    return !!(actif && z.el.contains(actif) && actif.matches("input, select, textarea")) || !!z.el.querySelector(MENUS_OUVERTS) ||
+    return pageRetenue() || !!(actif && z.el.contains(actif) && actif.matches("input, select, textarea")) || !!z.el.querySelector(MENUS_OUVERTS) ||
       z.el.matches(".edition-accueil") || !!z.el.querySelector(".edition-accueil");
   }
   // remplacer : nouveau contenu d'un bloc ; menus ouverts, focus et
@@ -43,8 +43,11 @@
     remettreFocus(z.el, focus);
     z.el.querySelectorAll(".defile").forEach(function (d, i) { if (defile[i]) { d.scrollLeft = defile[i]; } });
   }
+  // recharger : bloc retenu (saisie, texte sélectionné…) : repris par
+  // « servir » dès qu'il est libre.
   function recharger(z) {
-    if (document.hidden || z.enCours || occupe(z)) { return; }
+    if (document.hidden || z.enCours) { return; }
+    if (retenu(z)) { z.attend = true; return; }
     z.enCours = true;
     z.dernier = Date.now();
     fetch(z.url, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin", signal: delaiFetch(20) })
@@ -59,7 +62,7 @@
         if (html === null || html === z.html) { return; }
         // Menu, saisie ou « Modifier la vue » commencés pendant la requête :
         // l'ancien contenu reste (revue du 22/12 : la page se figeait).
-        if (occupe(z)) { return; }
+        if (retenu(z)) { z.attend = true; return; }
         remplacer(z, html);
         document.dispatchEvent(new Event("mirador:fragment"));
       })
@@ -104,12 +107,12 @@
   ["pointerup", "pointercancel"].forEach(function (n) {
     document.addEventListener(n, function () { setTimeout(function () { appui = 0; }, 50); }, true);
   });
-  // retenu : en plus de « occupe », un clic en cours, un champ rempli, une
-  // boîte ouverte ou du texte en cours de copie.
+  // retenu : en plus de « occupe », un clic en cours, un champ rempli ou du
+  // texte en cours de copie.
   function retenu(z) {
     var s = window.getSelection && window.getSelection();
-    return occupe(z) || Date.now() - appui < 10000 || saisieEnCours(z.el) || !!z.el.querySelector("dialog[open]") ||
-      !!(s && !s.isCollapsed && s.anchorNode && z.el.contains(s.anchorNode));
+    return occupe(z) || Date.now() - appui < 10000 || saisieEnCours(z.el) ||
+      !!(s && !s.isCollapsed && (z.el.contains(s.anchorNode) || z.el.contains(s.focusNode)));
   }
   // memeCourbe : le bloc est une courbe aux données dans la page (fiche d'une
   // alerte). Elle reçoit ses nouveaux points sans être refaite : ni clignotement,
@@ -133,11 +136,15 @@
     pageEnCours = true;
     pageLe = Date.now();
     qui.forEach(function (z) { z.attend = false; });
+    var adresse = location.pathname + location.search;
     // X-Mirador-Fond : pas une activité, la session finit à l'heure.
-    fetch(location.pathname + location.search, { headers: { "X-Requested-With": "mirador", "X-Mirador-Fond": "1" }, credentials: "same-origin", cache: "no-store", signal: delaiFetch(20) })
+    fetch(adresse, { headers: { "X-Requested-With": "mirador", "X-Mirador-Fond": "1" }, credentials: "same-origin", cache: "no-store", signal: delaiFetch(20) })
       .then(function (r) { return r.ok && !r.redirected ? r.text() : null; })
       .then(function (html) {
         if (html === null) { return; }
+        // Recherche ou filtre changé pendant la lecture (js/40) : cette
+        // réponse est celle d'avant, elle effacerait le résultat (SPEC § 625).
+        if (adresse !== location.pathname + location.search) { qui.forEach(function (z) { z.attend = true; }); return; }
         // Lu par DOMParser : aucun script n'y est exécuté.
         var doc = new DOMParser().parseFromString(html, "text/html"), change = false;
         qui.forEach(function (z) {
@@ -162,7 +169,7 @@
   // servir : blocs en attente rechargés dès qu'ils sont libres.
   function servir() {
     if (document.hidden) { return; }
-    zones.forEach(function (z) { if (z.attend && !z.enCours && !occupe(z)) { z.attend = false; recharger(z); } });
+    zones.forEach(function (z) { if (z.attend && !z.enCours && !retenu(z)) { z.attend = false; recharger(z); } });
     relire();
   }
   if (blocs.length) {
