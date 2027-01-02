@@ -28,8 +28,9 @@ services:
     # Version figée (pas « latest »), dans le .env : MIRADOR_IMAGE et
     # MIRADOR_VERSION. mirador-maj-serveur les change lors d'une mise à jour
     # depuis l'interface (image désignée par son empreinte signée, SPEC § 102).
-    # Valeur de secours seulement (.env absent), tenue à la main.
-    image: ${MIRADOR_IMAGE:-ghcr.io/prohand/mirador-server:0.6.41}
+    # Valeur de secours seulement (.env absent), tenue à la main : une version
+    # plus vieille que la base refuse de démarrer (SPEC § 625).
+    image: ${MIRADOR_IMAGE:-ghcr.io/prohand/mirador-server:0.67.1}
     container_name: mirador-server
     restart: unless-stopped
     # Arrêt propre (revue du 29/11) : Docker attend 10 s par défaut avant de
