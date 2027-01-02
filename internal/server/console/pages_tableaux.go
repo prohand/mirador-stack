@@ -90,6 +90,9 @@ func (c *Console) instantParc(ctx context.Context, expr string, t time.Time) ([]
 	return c.lireInstant(ctx, expr, t, true)
 }
 
+// lireInstant rend toujours une copie de ce qui est gardé en mémoire : les
+// pages trient leur liste sur place (revue du 02/01 : deux pages ouvertes en
+// même temps mélangeaient la liste partagée, une ligne en double, une perdue).
 func (c *Console) lireInstant(ctx context.Context, expr string, t time.Time, parc bool) (ech []alertes.Echantillon, err error) {
 	defer func() { noterLecture(ctx, err) }()
 	if c.lecteur == nil {
@@ -115,7 +118,7 @@ func (c *Console) lireInstant(ctx context.Context, expr string, t time.Time, par
 	// La même expression saisie (limitée) et lue pour le parc (sans limite)
 	// ne partagent ni leur résultat ni leur erreur.
 	if ok && e.parc == parc && maintenant.Before(e.expire) {
-		return e.ech, e.err
+		return slices.Clone(e.ech), e.err
 	}
 	lire := c.lecteur.Instant
 	if parc {
@@ -129,7 +132,7 @@ func (c *Console) lireInstant(ctx context.Context, expr string, t time.Time, par
 	if err != nil && (requeteAnnulee(ctx, err) || errors.Is(err, alertes.ErrOccupe)) {
 		return ech, err
 	}
-	c.cache.garder(cle, entreeRequete{ech: ech, err: err, expire: maintenant.Add(dureeCacheRequete), parc: parc})
+	c.cache.garder(cle, entreeRequete{ech: slices.Clone(ech), err: err, expire: maintenant.Add(dureeCacheRequete), parc: parc})
 	return ech, err
 }
 
