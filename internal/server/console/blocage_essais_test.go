@@ -63,6 +63,7 @@ cat >>`+d+`/recu
 echo "$*" >>`+d+`/options
 n=$(wc -l <`+d+`/options)
 [ "$n" -gt `+rates+` ] || { echo "curl: (22) 502" >&2; exit 22; }
+printf 200
 while [ "$1" != -o ]; do shift; done
 [ "$n" -gt `+page+` ] || { cp `+d+`/page "$2"; exit 0; }
 cp `+d+`/liste "$2"
@@ -88,7 +89,7 @@ cp `+d+`/liste "$2"
 			if strings.Contains(string(sortie)+lire("options"), "JETONSECRET") {
 				t.Error("adresse de lecture visible dans la sortie ou la ligne de commande")
 			}
-			if r := lire("recu"); !strings.Contains(r, `url = "`+jeton+"?plages=1&v=4&nom=") || !strings.Contains(r, "&bloques=0\"\n") {
+			if r := lire("recu"); !strings.Contains(r, `url = "`+jeton+"?plages=1&v=5&nom=") || !strings.Contains(r, "&bloques=0\"\n") {
 				t.Errorf("demande : %s", r)
 			}
 		})

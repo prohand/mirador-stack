@@ -2733,7 +2733,9 @@ A script installed on each VPS reads the list again every 15 min, on the agents'
 ingestion address). You don't have to open anything on the interface.
 
 If Mirador doesn't answer, the script makes five attempts in about two minutes, then the `mirador-blocage` service
-reports a failure. The previous list stays in place.
+reports a failure. The previous list stays in place. The same goes when a proxy answers instead of Mirador: sign-in
+page, redirect or empty reply. A script installed before 2 January 2027 still takes an empty reply for an empty list:
+reinstall it if a proxy can answer that way.
 
 “Who reads the list” gives the last read and the number of packets blocked by each VPS. An alert goes out when a
 usual reader stops reading. “old script” tells you to update it on that VPS.

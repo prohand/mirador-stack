@@ -2810,7 +2810,9 @@ Un script installé sur chaque VPS relit la liste toutes les 15 min, sur l'adres
 Interface**, adresse d'ingestion). Vous n'avez rien à ouvrir sur l'interface.
 
 Si Mirador ne répond pas, le script fait cinq essais en deux minutes environ, puis le service `mirador-blocage` se
-met en échec. L'ancienne liste reste en place.
+met en échec. L'ancienne liste reste en place. C'est pareil si un proxy répond à la place de Mirador : page de
+connexion, redirection ou réponse vide. Un script installé avant le 02/01/2027 prend encore une réponse vide pour une
+liste vide : réinstallez-le si un proxy peut répondre ainsi.
 
 « Qui lit la liste » donne la dernière lecture et le nombre de paquets bloqués par chaque VPS. Une alerte part quand
 un lecteur habituel ne lit plus. La mention « ancien script » vous dit de le mettre à jour sur ce VPS.

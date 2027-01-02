@@ -20,6 +20,8 @@
 #   - la liste ne contient que des adresses et des petits réseaux : toute autre ligne est refusée
 #     et l'ancienne liste reste en place ; liste illisible ou injoignable :
 #     rien ne change ;
+#   - une liste vide n'est crue que si mirador la confirme (en-tête
+#     X-Mirador-Blocage: 0) : un proxy peut rendre une réponse vide à sa place ;
 #   - mirador ne répond pas, ou une page du proxy arrive à la place de la liste
 #     (mise à jour, petite coupure) : cinq essais avant de se dire en échec ;
 #   - à chaque lecture, il envoie à mirador le nom de ce serveur, la version du
@@ -33,7 +35,7 @@ BINAIRE=/usr/local/sbin/mirador-blocage
 UNITE=/etc/systemd/system/mirador-blocage
 MAX=5000
 ATTENTES="10 20 40 60" # secondes entre deux essais de lecture
-VERSION=4 # dite à mirador, qui signale les scripts trop vieux
+VERSION=5 # dite à mirador, qui signale les scripts trop vieux
 
 erreur() { echo "mirador-blocage : $*" >&2; exit 1; }
 
@@ -65,8 +67,13 @@ compter() {
 # 29/12, sans doute) : la page est refusée comme une liste abîmée, puis on redemande.
 lire_liste() {
 	for attente in $ATTENTES fin; do
-		if ! printf 'url = "%s"\n' "$1" | curl -fsS --proto =https --max-time 30 --max-filesize 1000000 -o "$2" --config -; then
+		: >"$2" # rien de l'essai d'avant, même si curl n'écrit rien
+		if ! code=$(printf 'url = "%s"\n' "$1" | curl -fsS --proto =https --max-time 30 --max-filesize 1000000 -D "$2.entetes" -w '%{http_code}' -o "$2" --config -); then
 			raison="liste injoignable"
+		elif [ "$code" != 200 ]; then
+			raison="réponse HTTP $code au lieu de la liste (redirection d'un proxy ?)"
+		elif [ ! -s "$2" ] && ! vide_confirmee "$2.entetes"; then
+			raison="réponse vide, sans confirmation de mirador (proxy devant lui, ou mirador trop ancien)"
 		elif ! liste_bonne "$2"; then
 			raison="ligne inattendue dans la liste"
 		else
@@ -76,6 +83,12 @@ lire_liste() {
 		echo "mirador-blocage : $raison, nouvel essai dans $attente s" >&2
 		sleep "$attente"
 	done
+}
+
+# vide_confirmee ENTETES : mirador dit lui-même que la liste est vide (nom de
+# l'en-tête en minuscules en HTTP/2).
+vide_confirmee() {
+	tr -d '\r' <"$1" | grep -qi '^x-mirador-blocage: *0$'
 }
 
 # liste_bonne FICHIER : que des adresses ou des réseaux, un par ligne : IPv4
@@ -152,8 +165,10 @@ demander_url() {
 installer() {
 	verifier_url "$1"
 	umask 077
+	# Relancé depuis la copie installée : elle est déjà à sa place (« install »
+	# refuse de copier un fichier sur lui-même).
+	[ "$0" -ef "$BINAIRE" ] || install -m 0755 "$0" "$BINAIRE"
 	printf '%s\n' "$1" >"$FICHIER_URL"
-	install -m 0755 "$0" "$BINAIRE"
 	cat >"$UNITE.service" <<EOF
 [Unit]
 Description=mirador : liste de blocage (nftables)
