@@ -6,10 +6,12 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"database/sql"
 	_ "embed"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -79,6 +81,31 @@ var gabaritStatut string
 //go:embed gabarits/statut/statut.css
 var styleStatut []byte
 
+// verStyleStatut : empreinte de la feuille de style, mise dans son adresse
+// (« ?v=… ») comme pour /static/ : une page restée ouverte voit qu'elle a
+// changé et se recharge (recharge-page.js, SPEC § 625).
+var verStyleStatut = func() string {
+	e := sha256.Sum256(styleStatut)
+	return hex.EncodeToString(e[:6])
+}()
+
+// verScriptStatut : empreinte du script (le même que l'écran mural).
+func verScriptStatut() string {
+	if s := statiques["/static/recharge-page.js"]; s != nil {
+		return s.ver
+	}
+	return ""
+}
+
+// cacheStatut : un an avec la bonne empreinte ; une heure pour les adresses
+// sans empreinte ou dépassées (anciennes pages, liens gardés), toujours servies.
+func cacheStatut(r *http.Request, ver string) string {
+	if v := r.URL.Query().Get("v"); v != "" && v == ver {
+		return cacheStatique(v, ver)
+	}
+	return "public, max-age=3600"
+}
+
 // Gabarit de la page, un par langue (SPEC § 159) : {{t}} et {{tf}} dans la
 // langue des messages. Préparé au premier affichage.
 var (
@@ -119,6 +146,8 @@ type donneesStatut struct {
 	Incidents  []incidentStatut
 	Le         string
 	Debut      string
+	// Adresses du style et du script, avec leur empreinte.
+	Style, Script string
 }
 
 // servirStatut : /status/<jeton>, /status.css et /status.js.
@@ -132,7 +161,7 @@ func (c *Console) servirStatut(w http.ResponseWriter, r *http.Request) {
 	h.Set("Referrer-Policy", "no-referrer")
 	if r.URL.Path == "/status.css" {
 		h.Set("Content-Type", "text/css; charset=utf-8")
-		h.Set("Cache-Control", "public, max-age=3600")
+		h.Set("Cache-Control", cacheStatut(r, verStyleStatut))
 		_, _ = w.Write(styleStatut)
 		return
 	}
@@ -146,7 +175,7 @@ func (c *Console) servirStatut(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		h.Set("Content-Type", "text/javascript; charset=utf-8")
-		h.Set("Cache-Control", "public, max-age=3600")
+		h.Set("Cache-Control", cacheStatut(r, s.ver))
 		_, _ = w.Write(s.brut)
 		return
 	}
@@ -210,7 +239,8 @@ func (c *Console) donneesStatut(ctx context.Context, reg ReglagesStatut, t time.
 		jourMois, dateHeure = "Jan 2", "Jan 2 15:04"
 	}
 	arretL := func(s int64) string { return i18n.Valeur(l, i18n.T(l, dureeArret(s))) }
-	d := donneesStatut{Titre: reg.Titre, Le: t.In(loc).Format(dateHeure)}
+	d := donneesStatut{Titre: reg.Titre, Le: t.In(loc).Format(dateHeure),
+		Style: "/status.css?v=" + verStyleStatut, Script: "/status.js?v=" + verScriptStatut()}
 	if reg.Titre == titreStatutDefaut {
 		d.Titre = i18n.T(l, titreStatutDefaut)
 	}

@@ -66,7 +66,7 @@ func TestPageStatut(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("page : %d", code)
 	}
-	for _, attendu := range []string{"<title>Services de la maison</title>", "Nextcloud", "Résolu", "Nextcloud en panne", `href="/status.css"`, `<svg class="logo"`} {
+	for _, attendu := range []string{"<title>Services de la maison</title>", "Nextcloud", "Résolu", "Nextcloud en panne", `href="/status.css?v=` + verStyleStatut + `"`, `<svg class="logo"`} {
 		if !strings.Contains(page, attendu) {
 			t.Errorf("page : %q absent", attendu)
 		}
@@ -78,7 +78,7 @@ func TestPageStatut(t *testing.T) {
 	}
 	// Un seul script : celui qui recharge la page en fond (SPEC § 182,
 	// revue de l'interface du 10/12), servi par /status.js ; aucun en ligne.
-	if strings.Count(page, "<script") != 1 || !strings.Contains(page, `<script src="/status.js" data-intervalle="60" defer></script>`) {
+	if strings.Count(page, "<script") != 1 || !strings.Contains(page, `<script src="/status.js?v=`+verScriptStatut()+`" data-intervalle="60" defer></script>`) {
 		t.Errorf("page : seul /status.js attendu comme script")
 	}
 	if !strings.Contains(page, `<noscript><meta http-equiv="refresh" content="60"></noscript>`) {
