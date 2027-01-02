@@ -43,6 +43,9 @@ type Essai struct {
 	Precedent string    `json:"precedent"` // nom du binaire précédent
 	Nouveau   string    `json:"nouveau"`
 	Debut     time.Time `json:"debut"`
+	// Reprise : début du second délai, donné une seule fois quand la machine
+	// a été éteinte pendant l'essai (voir Reprendre).
+	Reprise time.Time `json:"reprise,omitzero"`
 }
 
 // NewInstallateur prépare l'installateur ; configuration : fichier passé au
@@ -223,8 +226,32 @@ func (i *Installateur) Confirmer() error {
 	return nil
 }
 
+// Revenu : la version précédente est déjà remise en service, il ne reste
+// qu'à noter l'échec (disque plein au moment du retour arrière).
+func (i *Installateur) Revenu(e *Essai) bool {
+	return e != nil && e.Nouveau != e.Precedent && i.cible("current") == e.Precedent
+}
+
+// Reprendre donne à l'essai un second délai complet, compté de maintenant :
+// machine éteinte (ou agent arrêté) pendant tout le premier. Une seule fois,
+// notée sur le disque : sinon une version qui plante sans arrêt ne serait
+// jamais retirée. Faux si c'est déjà fait ou impossible à noter.
+func (i *Installateur) Reprendre(e *Essai) bool {
+	if !e.Reprise.IsZero() {
+		return false
+	}
+	n := *e
+	n.Reprise = i.maintenant().UTC()
+	if i.ecrireJSON("essai.json", n) != nil {
+		return false
+	}
+	*e = n
+	return true
+}
+
 // RetourArriere remet la version précédente (le nouvel agent ne s'est pas
-// signalé à temps, ou ne démarre pas) et note l'échec pour le serveur.
+// signalé à temps, ou ne démarre pas) et note l'échec pour le serveur. Si
+// elle est déjà remise, seul l'échec est noté.
 func (i *Installateur) RetourArriere(raison string) error {
 	e, err := i.EnEssai()
 	if err != nil {
@@ -240,8 +267,10 @@ func (i *Installateur) RetourArriere(raison string) error {
 	if _, err := os.Stat(filepath.Join(i.Dossier, e.Precedent)); err != nil {
 		return fmt.Errorf("version précédente introuvable : %w", err)
 	}
-	if err := i.basculer(e.Precedent); err != nil {
-		return err
+	if !i.Revenu(e) {
+		if err := i.basculer(e.Precedent); err != nil {
+			return err
+		}
 	}
 	// Échec non noté (disque plein) : essai.json est gardé, sinon la version
 	// cassée serait réinstallée en boucle ; l'ancienne version, relancée,

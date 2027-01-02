@@ -388,7 +388,10 @@ func (l *Lien) cleDoubleADire() string {
 func (l *Lien) battre(ctx context.Context) error {
 	b := protocole.Battement{Version: version.Version, Architecture: runtime.GOARCH, Demarrage: l.demarrage, CSRSyslog: l.CSRSyslog}
 	if l.Installateur != nil {
-		if e, _ := l.Installateur.EnEssai(); e != nil {
+		if e, _ := l.Installateur.EnEssai(); l.Installateur.Revenu(e) {
+			// Échec pas encore noté (noterEchecEssai) : dit quand même.
+			b.MajEchec = tronquer(strings.TrimPrefix(e.Nouveau, majagent.ProduitCourant+"-")+" : retour à la version précédente", 200)
+		} else if e != nil {
 			b.MajEssai = e.Nouveau
 		}
 		if v, raison := l.Installateur.DernierEchec(); v != "" {
@@ -459,6 +462,10 @@ func resteEssai(debut time.Time, delai time.Duration, maintenant time.Time) time
 	return max(0, min(reste, delai))
 }
 
+// periodeEchecNonNote : temps entre deux essais de noter l'échec d'une mise à
+// jour (disque plein). Variable : raccourcie dans les tests.
+var periodeEchecNonNote = time.Minute
+
 // surveillerEssai : après une mise à jour, le nouvel agent doit joindre le
 // serveur dans le délai ; sinon, retour à la version précédente.
 func (l *Lien) surveillerEssai(ctx context.Context) {
@@ -466,24 +473,73 @@ func (l *Lien) surveillerEssai(ctx context.Context) {
 	if err != nil || e == nil {
 		return
 	}
-	l.Journal.Info("nouvelle version en essai", "version", e.Nouveau, "delai", l.delaiEssai.String())
+	if l.Installateur.Revenu(e) {
+		l.noterEchecEssai(ctx, e)
+		return
+	}
+	debut := e.Debut
+	if e.Reprise.After(debut) {
+		debut = e.Reprise
+	}
+	reste := resteEssai(debut, l.delaiEssai, time.Now())
+	// Délai déjà passé au démarrage : la machine a été éteinte. La nouvelle
+	// version n'a pas encore pu parler au serveur, elle a droit à un délai
+	// complet, une seule fois.
+	if reste == 0 && l.Installateur.Reprendre(e) {
+		reste = l.delaiEssai
+	}
+	l.Journal.Info("nouvelle version en essai", "version", e.Nouveau, "delai", reste.Round(time.Second).String())
 	select {
 	case <-ctx.Done():
 	case <-l.confirme:
-		if err := l.Installateur.Confirmer(); err != nil {
-			l.Journal.Error("confirmation de la mise à jour", "erreur", err)
-			return
-		}
-		l.Journal.Info("mise à jour confirmée", "version", e.Nouveau)
-	case <-time.After(resteEssai(e.Debut, l.delaiEssai, time.Now())):
+		l.confirmerEssai(e)
+	case <-time.After(reste):
 		if err := l.Installateur.RetourArriere("serveur injoignable après la mise à jour"); err != nil {
 			l.Journal.Error("retour arrière", "erreur", err)
 			if !errors.Is(err, majagent.ErrEchecNonNote) {
+				// Retour impossible (version précédente absente…) : cette
+				// version reste, et l'essai finit dès que le serveur répond.
+				// Sinon l'essai durerait toujours et plus aucune mise à jour
+				// ne passerait.
+				select {
+				case <-ctx.Done():
+				case <-l.confirme:
+					l.confirmerEssai(e)
+				}
 				return
 			}
 		}
 		l.Journal.Warn("pas de contact avec le serveur : retour à la version précédente", "version", e.Precedent)
 		l.Redemarrer("retour arrière")
+	}
+}
+
+// confirmerEssai : le serveur a répondu, la nouvelle version est gardée.
+func (l *Lien) confirmerEssai(e *majagent.Essai) {
+	if err := l.Installateur.Confirmer(); err != nil {
+		l.Journal.Error("confirmation de la mise à jour", "erreur", err)
+		return
+	}
+	l.Journal.Info("mise à jour confirmée", "version", e.Nouveau)
+}
+
+// noterEchecEssai : cet agent est la version remise par un retour arrière
+// dont l'échec n'a pas pu être écrit (disque plein). On réessaie de le noter,
+// sans redémarrer : avant, l'agent redémarrait sans fin. Tant que ce n'est
+// pas noté, l'essai reste ouvert : la version cassée n'est pas réinstallée.
+func (l *Lien) noterEchecEssai(ctx context.Context, e *majagent.Essai) {
+	for dit := false; ; dit = true {
+		err := l.Installateur.RetourArriere("retour à la version précédente")
+		if err == nil {
+			l.Journal.Warn("échec de la mise à jour noté, cette version reste en service", "echec", e.Nouveau)
+			return
+		}
+		if !dit {
+			l.Journal.Error("échec de la mise à jour impossible à noter (disque plein ?), nouvel essai chaque minute", "erreur", err)
+		}
+		if !attendre(ctx, periodeEchecNonNote) {
+			return
+		}
 	}
 }
 
@@ -501,6 +557,7 @@ func (l *Lien) boucleConfig(ctx context.Context) {
 	// (0 : pas d'erreur en cours).
 	gardee, reprise := false, time.Duration(0)
 	for {
+		nonEnregistree := false
 		rythme := l.rythmeConfig
 		debut := time.Now()
 		d, err := r.Recuperer(ctx)
@@ -529,6 +586,7 @@ func (l *Lien) boucleConfig(ctx context.Context) {
 				// le serveur répond « inchangé » et le changement est perdu
 				// jusqu'au redémarrage de l'agent.
 				r.etag = ""
+				nonEnregistree = true
 			}
 		}
 		// « Actualiser » demandé dans l'interface (pas à la toute première
@@ -577,6 +635,12 @@ func (l *Lien) boucleConfig(ctx context.Context) {
 		// (5 min).
 		attente := alea(rythme)
 		switch {
+		case nonEnregistree:
+			// Disque plein : essais de plus en plus espacés, jusqu'à une
+			// minute. Avant, le document entier était redemandé toutes les
+			// 2 s, avec une erreur au journal à chaque fois.
+			reprise = min(max(2*reprise, repriseConfig), time.Minute, rythme)
+			attente = alea(reprise)
 		case err == nil || errors.Is(err, ErrInchange):
 			if r.Attente && r.Attendre > 0 {
 				attente = max(0, 2*time.Second-time.Since(debut))

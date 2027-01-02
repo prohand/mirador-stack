@@ -119,7 +119,11 @@ func lancerAvec(ctx context.Context, args []string, sortie, erreurs io.Writer) i
 		// jamais par le serveur.
 		if err := majagent.NewInstallateur(*dossierBin, *chemin).RetourArriere("le nouvel agent ne démarre pas"); err != nil {
 			fmt.Fprintf(erreurs, "retour arrière : %v\n", err)
-			return 1
+			// Échec non noté (disque plein) : la version précédente est
+			// quand même remise. Code 0, sinon systemd ne la relance pas.
+			if !errors.Is(err, majagent.ErrEchecNonNote) {
+				return 1
+			}
 		}
 		fmt.Fprintln(sortie, "version précédente remise en service")
 		return 0
