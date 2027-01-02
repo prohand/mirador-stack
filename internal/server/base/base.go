@@ -175,9 +175,13 @@ func migrerJusqua(ctx context.Context, db *sql.DB, dossierSauvegardes string, ci
 	}
 	copie := ""
 	if actuelle > 0 {
-		if copie, err = Copier(ctx, db, dossierSauvegardes,
-			fmt.Sprintf("avant-migration-v%d-%s.db", actuelle, time.Now().UTC().Format("20060102-150405"))); err != nil {
-			return "", fmt.Errorf("copie avant migration impossible, migration annulée : %w", err)
+		retirerCopiesCoupees(dossierSauvegardes)
+		t := time.Now().UTC()
+		if copie = copieRecente(dossierSauvegardes, actuelle, t); copie == "" {
+			if copie, err = Copier(ctx, db, dossierSauvegardes,
+				fmt.Sprintf("avant-migration-v%d-%s.db", actuelle, t.Format("20060102-150405"))); err != nil {
+				return "", fmt.Errorf("copie avant migration impossible, migration annulée : %w", err)
+			}
 		}
 	}
 	for _, m := range migs[actuelle:] {
@@ -198,6 +202,39 @@ const CopiesMigrationGardees = 3
 // reCopieMigration : nom des copies d'avant migration (seuls fichiers que
 // PurgerCopiesMigration peut supprimer).
 var reCopieMigration = regexp.MustCompile(`^avant-migration-v\d+-(\d{8}-\d{6})\.db$`)
+
+// copieRecente : copie entière de la même version, faite depuis moins de dix
+// minutes par un démarrage coupé ensuite. Elle sert encore : un serveur tué
+// pendant sa migration en refaisait une à chaque relance, et ne démarrait pas
+// si c'était dans la même seconde (SPEC § 625).
+func copieRecente(dossier string, version int, t time.Time) string {
+	l, _ := filepath.Glob(filepath.Join(dossier, fmt.Sprintf("avant-migration-v%d-*.db", version)))
+	for _, c := range l {
+		m := reCopieMigration.FindStringSubmatch(filepath.Base(c))
+		if m == nil {
+			continue
+		}
+		if d, err := time.Parse("20060102-150405", m[1]); err == nil && !d.After(t) && t.Sub(d) < 10*time.Minute {
+			return c
+		}
+	}
+	return ""
+}
+
+// retirerCopiesCoupees : copies arrêtées en route (arrêt brutal). Une copie à
+// côté de son journal n'a pas été finie ; avant le § 625, elle portait le nom
+// d'une bonne.
+func retirerCopiesCoupees(dossier string) {
+	for _, fin := range []string{".db-journal", ".db" + suffixeCopie, ".db" + suffixeCopie + "-journal"} {
+		l, _ := filepath.Glob(filepath.Join(dossier, "avant-migration-v*"+fin))
+		for _, f := range l {
+			if fin == ".db-journal" {
+				_ = os.Remove(strings.TrimSuffix(f, "-journal"))
+			}
+			_ = os.Remove(f)
+		}
+	}
+}
 
 // PurgerCopiesMigration ne garde que les « garder » copies d'avant
 // migration les plus récentes (date dans le nom) du dossier. Aucun autre
@@ -292,18 +329,46 @@ func Copier(ctx context.Context, db *sql.DB, dossier, nom string) (string, error
 	if _, err := os.Stat(chemin); err == nil {
 		return "", fmt.Errorf("%s existe déjà", chemin)
 	}
+	// Écrite à côté, puis renommée : un arrêt brutal ne laisse jamais une moitié
+	// de copie sous le nom d'une bonne (SPEC § 625).
+	tmp := chemin + suffixeCopie
+	retirer := func() {
+		for _, x := range []string{"", "-journal", "-wal", "-shm"} {
+			_ = os.Remove(tmp + x)
+		}
+	}
+	retirer() // reste d'une copie coupée
 	// VACUUM INTO n'accepte pas de paramètre lié : apostrophes doublées
 	// (un dossier de données « l'équipe » cassait les sauvegardes).
-	if _, err := db.ExecContext(ctx, `VACUUM INTO '`+strings.ReplaceAll(chemin, "'", "''")+`'`); err != nil { // #nosec G202 -- chemin contrôlé, apostrophes échappées
+	_, err := db.ExecContext(ctx, `VACUUM INTO '`+strings.ReplaceAll(tmp, "'", "''")+`'`) // #nosec G202 -- chemin contrôlé, apostrophes échappées
+	if err == nil {
+		err = os.Chmod(tmp, 0o600)
+	}
+	if err == nil {
+		err = synchroniser(tmp)
+	}
+	if err == nil {
+		err = os.Rename(tmp, chemin)
+	}
+	if err != nil {
 		// Copie ratée (place manquante) : retirée. Avant, elle restait et
-		// finissait de remplir le disque, un fichier de plus par relance
-		// (SPEC § 625). Le fichier n'existait pas : vérifié plus haut.
-		for _, suffixe := range []string{"", "-journal", "-wal", "-shm"} {
-			_ = os.Remove(chemin + suffixe)
-		}
+		// finissait de remplir le disque, un fichier de plus par relance.
+		retirer()
 		return "", err
 	}
-	return chemin, os.Chmod(chemin, 0o600)
+	return chemin, nil
+}
+
+// suffixeCopie : copie en cours d'écriture.
+const suffixeCopie = ".tmp"
+
+// synchroniser : contenu sur le disque avant le renommage.
+func synchroniser(chemin string) error {
+	f, err := os.OpenFile(chemin, os.O_RDWR, 0) // #nosec G304 -- fichier que ce paquet vient d'écrire
+	if err != nil {
+		return err
+	}
+	return errors.Join(f.Sync(), f.Close())
 }
 
 // Controler vérifie une copie de base sans la modifier (relecture d'une

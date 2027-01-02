@@ -54,7 +54,7 @@ func TestCopieRateeRetiree(t *testing.T) {
 	defer arreter()
 	go func() { // arrêtée dès que le fichier existe
 		for ctx.Err() == nil {
-			if x, err := os.Stat(filepath.Join(copies, "avant.db")); err == nil && x.Size() > 0 {
+			if x, err := os.Stat(filepath.Join(copies, "avant.db"+suffixeCopie)); err == nil && x.Size() > 0 {
 				arreter()
 			}
 		}
