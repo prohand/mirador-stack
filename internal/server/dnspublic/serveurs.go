@@ -284,6 +284,9 @@ func (s *Suivi) certificat(ctx context.Context, nom, port string, t time.Time) C
 		if err != nil {
 			return muet
 		}
+		if err := m.Hello("localhost"); err != nil { // coupé ou refusé : on ne sait rien
+			return muet
+		}
 		if ok, _ := m.Extension("STARTTLS"); !ok {
 			return Certificat{Point: Point{Etat: Attention, Texte: "ne propose pas de chiffrement", Vu: t.Unix()}}
 		}
