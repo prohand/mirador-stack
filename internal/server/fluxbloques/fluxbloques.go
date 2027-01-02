@@ -346,7 +346,9 @@ func (m *Magasin) paysDe(ip netip.Addr) string {
 	if ok {
 		return p
 	}
-	p = m.opt.Pays(ip)
+	if p = m.opt.Pays(ip); p == "" {
+		return "" // pas gardé : la base des pays peut arriver plus tard
+	}
 	m.mu.Lock()
 	if len(m.pays) >= maxCachePays {
 		m.pays = map[netip.Addr]string{}
