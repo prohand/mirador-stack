@@ -585,15 +585,25 @@ func (c *Console) csvCrowdsec(q *req) {
 		}
 		return ouiNon(q, b)
 	}
+	sur := func(s string) string { // « =1+1 » : protégé pour un tableur seulement
+		if enJSON {
+			return s
+		}
+		return csvSur(s)
+	}
 	nom, noms := "alertes", c.nomsCrowdsec()
 	quand := func(s int64) string { return time.Unix(s, 0).In(fuseau.Load()).Format("2006-01-02 15:04:05") }
 	if q.r.URL.Query().Get("vue") == "bannissements" {
 		nom = "bannissements"
 		l, _ := c.bansChoisis(q, &d)
+		if d.ErrTexte != "" {
+			http.Error(q.w, q.T(d.ErrTexte), http.StatusBadRequest)
+			return
+		}
 		titres = []string{"Début", "Fin", "Genre", "Portée", "Adresse", "Pays", "Hébergeur", "Origine", "Scénario", "Machine", "CrowdSec"}
 		lignes = append(lignes, []string{"debut", "fin", "genre", "portee", "adresse", "pays", "hebergeur", "origine", "scenario", "machine", "crowdsec"})
 		for _, x := range l {
-			lignes = append(lignes, []string{quand(x.Debut), quand(x.Fin), csvSur(x.Genre), csvSur(x.Portee), csvSur(x.Valeur), x.Pays, csvSur(x.Reseau), csvSur(x.Origine), csvSur(x.Scenario), csvSur(x.Machine), csvSur(noms[x.Serveur()])})
+			lignes = append(lignes, []string{quand(x.Debut), quand(x.Fin), sur(x.Genre), sur(x.Portee), sur(x.Valeur), x.Pays, sur(x.Reseau), sur(x.Origine), sur(x.Scenario), sur(x.Machine), sur(noms[x.Serveur()])})
 		}
 	} else {
 		c.filtreCrowdsec(q, &d)
@@ -609,7 +619,7 @@ func (c *Console) csvCrowdsec(q *req) {
 		titres = []string{"Date", "Scénario", "Adresse", "Pays", "Hébergeur", "Machine", "Cible", "Événements", "Bannie", "Simulée", "Message", "CrowdSec"}
 		lignes = append(lignes, []string{"date", "scenario", "adresse", "pays", "hebergeur", "machine", "cible", "evenements", "bannie", "simulee", "message", "crowdsec"})
 		for _, x := range l {
-			lignes = append(lignes, []string{quand(x.T), csvSur(x.Scenario), csvSur(x.Valeur), x.Pays, csvSur(x.Reseau), csvSur(x.Machine), csvSur(x.Cible), strconv.Itoa(x.N), vrai(x.Bannie), vrai(x.Simulee), csvSur(x.Message), csvSur(noms[x.Serveur()])})
+			lignes = append(lignes, []string{quand(x.T), sur(x.Scenario), sur(x.Valeur), x.Pays, sur(x.Reseau), sur(x.Machine), sur(x.Cible), strconv.Itoa(x.N), vrai(x.Bannie), vrai(x.Simulee), sur(x.Message), sur(noms[x.Serveur()])})
 		}
 	}
 	q.w.Header().Set("Cache-Control", "no-store")
