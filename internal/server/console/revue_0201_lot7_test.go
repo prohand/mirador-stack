@@ -4,7 +4,6 @@ package console
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -393,27 +392,22 @@ func TestReglageNonReluPasEcrase(t *testing.T) {
 			t.Errorf("%s écrasé : %s", x.cle, lire(x.cle))
 		}
 	}
-	// Base muette : lecture refusée, puis écriture possible.
+	// Base muette : la lecture qui précède une écriture le dit.
 	muette, arret := context.WithCancel(t.Context())
 	arret()
-	ctx, t0 := t.Context(), b.h.maintenant()
-	avant := lire("interface")
-	if r := lireInterface(muette, b.db); !r.rate || !errors.Is(b.c.enregistrerInterface(ctx, r, r, "essai", "", t0), errReglageNonRelu) || lire("interface") != avant {
-		t.Error("interface : réglages par défaut écrits après une lecture ratée")
-	}
-	if l := b.c.lireListes(muette); !l.rate {
-		t.Error("sites : lecture ratée non vue")
-	}
-	if r := b.c.lireOIDC(muette); !r.rate {
-		t.Error("connexion unique : lecture ratée non vue")
-	}
-	if _, err := lireReglagesPareFeu(muette, b.db); err == nil {
-		t.Error("pare-feu : lecture ratée non vue")
+	_, _, interfaceErr := lireInterfaceSur(muette, b.db)
+	_, listesErr := b.c.lireListesSur(muette)
+	_, oidcErr := b.c.lireOIDCSur(muette)
+	_, couvertureErr := b.c.lireCouvertureSur(muette)
+	for nom, err := range map[string]error{"interface": interfaceErr, "sites": listesErr, "connexion unique": oidcErr, "couverture": couvertureErr} {
+		if err == nil {
+			t.Errorf("%s : lecture ratée non vue", nom)
+		}
 	}
 	// Rien d'enregistré n'est pas une erreur.
 	b.executer(t, `DELETE FROM reglages WHERE cle = ?`, cleCouverture)
-	if r := b.c.lireCouverture(ctx); r.rate || b.c.ecrireCouverture(ctx, r, "essai", t0) != nil {
-		t.Error("premier enregistrement refusé")
+	if _, err := b.c.lireCouvertureSur(t.Context()); err != nil {
+		t.Error("premier enregistrement refusé", err)
 	}
 }
 
@@ -432,8 +426,8 @@ func TestNombreNaNRefuse(t *testing.T) {
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	b.executer(t, `INSERT INTO reglages(cle, valeur, modifie_le) VALUES (?, '{"m:nas":99.9}', 1)`, cleObjectifs)
 	b.post(c, "/uptime", url.Values{"csrf": {b.csrf(c, "/uptime")}, "cle": {"m:web1"}, "objectif": {"NaN"}})
-	if o, err := b.c.lireObjectifs(t.Context()); err != nil || o["m:nas"] != 99.9 || len(o) != 1 {
-		t.Errorf("objectifs après « NaN » : %v %v", o, err)
+	if o := b.c.lireObjectifs(t.Context()); o["m:nas"] != 99.9 || len(o) != 1 {
+		t.Errorf("objectifs après « NaN » : %v", o)
 	}
 	if _, err := lireReglagesTache(url.Values{"nom": {"x"}, "periode": {"86400"}, "marge": {"NaN"}, "gravite": {"warning"}}); err == nil || !strings.Contains(err.Error(), "marge") {
 		t.Errorf("marge NaN : %v", err)

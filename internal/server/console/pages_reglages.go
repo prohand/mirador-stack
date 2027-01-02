@@ -1104,7 +1104,11 @@ func (c *Console) postAgents(q *req) {
 		for _, ch := range champsAgent {
 			gere[ch.Nom] = true
 		}
-		for k, v := range c.lirePortee(q.r.Context(), portee) {
+		enPlace := map[string]any{}
+		if err := lireReglageSur(q.r.Context(), c.db, "config_agent:"+portee, &enPlace); err != nil {
+			return err
+		}
+		for k, v := range enPlace {
 			if !gere[k] {
 				doc[k] = v
 			}
