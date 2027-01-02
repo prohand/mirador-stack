@@ -93,3 +93,21 @@ console.log(o.join("|"));`
 		t.Errorf("repères : %s\nattendu : %s", g, veut)
 	}
 }
+
+// Titres de colonnes : le réglage d'un thème ne doit pas passer devant ceux,
+// sans hauteur, des groupes d'alertes. Ils s'écrivaient par-dessus la première
+// alerte avec « Leazone » (SPEC § 623).
+func TestTitresCachesDesGroupesAlertes(t *testing.T) {
+	b, err := fs.ReadFile(fichiers, "statique/mirador.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	css := string(b)
+	if !strings.Contains(css, ".bloc-alertes .groupe-alertes thead th { height: 0;") {
+		t.Fatal("règle des titres sans hauteur introuvable")
+	}
+	trop := regexp.MustCompile(`:root\[data-apparence="[a-z]+"\] thead th \{[^}]*(?:font-size|line-height|height|padding)`)
+	if m := trop.FindString(css); m != "" {
+		t.Errorf("%s : à écrire :where(:root[…]) thead th", m)
+	}
+}

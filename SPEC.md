@@ -2344,3 +2344,13 @@ Cinq retours du 02/01, avec des captures.
 **Coût** : 0,04 ms par page pour l'icône. Une fois compressés : script des courbes +2,7 Ko, feuille de style +1,7 Ko. Police : 17 Ko, demandée seulement avec ce thème. Le tableau des valeurs n'est construit qu'à l'ouverture. Rien pour l'agent, aucune migration.
 
 **Tests** : `TestPageBasesFichier`, `TestOngletsFluxEnHaut`, `TestIconesPagesConnues`, `TestIconeDevantLeTitre`, `TestGraduationsLeazone`, `TestCourbesLeazone`. 62 pages contrôlées par script (débordement, icône, titre) à 390, 768, 1024 et 1400 px avec « Leazone », et au téléphone avec sept autres thèmes ; six pages regardées dans les neuf thèmes, de jour et de nuit ; impression, contraste élevé, clavier, axe-core avec ce thème.
+
+## 623. Thème « Leazone » : titres de colonnes écrits par-dessus les alertes (02/01) **[À valider]**
+
+Retour du 02/01, avec une capture, sur la 0.67.0 (§ 622).
+
+- **Défaut** : dans Alertes, les titres « Alerte », « 6 dernières heures », « Depuis » s'écrivaient une seconde fois, coupés, derrière le nom de la machine. Ce sont les titres sans hauteur de chaque groupe, gardés pour les lecteurs d'écran. Le réglage des tableaux du thème passait devant.
+- **Correction** : ce réglage n'a plus de priorité (`:where`), un tableau qui a ses propres titres garde les siens.
+- **Cherché ailleurs** : 78 pages comparées, élément par élément, entre « Classique » et « Leazone » à 390, 768, 1024 et 1400 px. Seules les deux vues des alertes étaient touchées. Les huit autres thèmes n'ont pas le défaut.
+- **Aussi** : titres de colonnes un peu plus petits sur tablette ; coins arrondis de la ligne de titres des alertes. Un tableau de bord avait deux icônes devant son titre (la sienne et celle de la page), dans les neuf thèmes : il garde la sienne.
+- **Coût, menaces** : rien de nouveau. **Tests** : `TestTitresCachesDesGroupesAlertes`, `TestIconeDevantLeTitre`.

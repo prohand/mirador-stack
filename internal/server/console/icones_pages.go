@@ -54,6 +54,10 @@ func poserIconePage(page []byte, icone string) []byte {
 	if i < 0 {
 		return page
 	}
+	// Le titre a déjà son icône juste devant (celle choisie pour un tableau de bord).
+	if bytes.HasSuffix(bytes.TrimSpace(page[:i]), []byte("</svg></span>")) {
+		return page
+	}
 	// Fin de la balise : un « > » écrit dans un title="…" est déjà échappé (&gt;).
 	j := bytes.IndexByte(page[i:], '>')
 	if j < 0 {
