@@ -34,7 +34,7 @@ func TestPageVaguesMachinesHorsCompte(t *testing.T) {
 		t.Fatal("bloc des vagues absent")
 	}
 	bloc, _, _ := strings.Cut(corps[i:], "</section>")
-	for _, x := range []string{"Hors du compte", "Version fixée à la main", "figee1", "Pas de programme publié pour elles", "raspberry1", "0 / 1 à jour"} {
+	for _, x := range []string{"Laissées telles quelles, version fixée à la main", "figee1", "Laissées telles quelles, pas de programme publié pour elles", "raspberry1", "0 / 1 à jour"} {
 		if !strings.Contains(bloc, x) {
 			t.Errorf("%q absent du bloc", x)
 		}
