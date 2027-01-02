@@ -2354,3 +2354,15 @@ Retour du 02/01, avec une capture, sur la 0.67.0 (§ 622).
 - **Cherché ailleurs** : 78 pages comparées, élément par élément, entre « Classique » et « Leazone » à 390, 768, 1024 et 1400 px. Seules les deux vues des alertes étaient touchées. Les huit autres thèmes n'ont pas le défaut.
 - **Aussi** : titres de colonnes un peu plus petits sur tablette ; coins arrondis de la ligne de titres des alertes. Un tableau de bord avait deux icônes devant son titre (la sienne et celle de la page), dans les neuf thèmes : il garde la sienne.
 - **Coût, menaces** : rien de nouveau. **Tests** : `TestTitresCachesDesGroupesAlertes`, `TestIconeDevantLeTitre`.
+
+## 624. Cinq petits défauts d'affichage (02/01) **[À valider]**
+
+Trouvés en regardant les vues que les contrôles des § 622 et 623 n'avaient pas couvertes : menu réduit ou en haut, écran mural, tablette, téléphone, graphique en grand, comparaison de semaines.
+
+- **Graphiques au téléphone** (neuf thèmes) : le bouton « ⋯ » a la même hauteur que « Agrandir », 36 px au lieu de 28.
+- **Graphiques des tableaux de bord** : l'icône est au milieu de son titre, à 8 px de lui. Elle était 4 px trop haut avec « Leazone ».
+- **Bulle du thème « Leazone »** : sans mesure à cet instant, « pas de mesure » au lieu de « — » à côté du trait de couleur. Aucune mesure sur toutes les courbes empilées : plus de « 0 au total ».
+- **Schéma réseau** : les onglets passent juste sous le titre, les chiffres dessous. Ils descendaient de 20 px sur la vue « Débits », dont les chiffres prennent deux lignes.
+- **Silences et maintenances, en anglais** : pour ne pas réunir les coupures de courant, on écrit « none », comme le dit maintenant l'aide. Avant, seul le mot français « aucune » marchait, « none » était refusé. Une seule forme en base (« aucune »), montrée dans la langue de la page ; rien à refaire pour qui l'a déjà réglé.
+
+**Coût, menaces** : rien de nouveau, aucune donnée ni requête en plus. **Tests** : `TestOngletsSchemaSousLeTitre`, `TestBulleSansMesure`, `TestAucuneRegleCourantAnglais`.

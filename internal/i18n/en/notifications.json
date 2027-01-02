@@ -310,7 +310,7 @@
   "Les agents renvoient ce qu'ils ont gardé en mémoire (jusqu'à ~19 h) : le bilan est sur la page des coupures.": "Agents are resending what they kept in memory (up to ~19 h): the summary is on the outages page.",
   "les alertes Olvid partiront dans cette discussion": "Olvid alerts will go to this discussion",
   "Les alertes partent sur": "Alerts go out on",
-  "Les machines du même site qui se taisent alors sont réunies en une seule alerte « Coupure de courant ». Écrire « aucune » pour s'en passer.": "Machines of the same site that go silent then are gathered into one “Power cut” alert. Write “aucune” to do without it.",
+  "Les machines du même site qui se taisent alors sont réunies en une seule alerte « Coupure de courant ». Écrire « aucune » pour s'en passer.": "Machines of the same site that go silent then are gathered into one “Power cut” alert. Write “none” to do without it.",
   "Les machines du site qui s'éteignent sont ajoutées à cette alerte ; un message au retour du courant.": "Machines of this site that go off are added to this alert; one message when power is back.",
   "les notifications demandent l'interface en HTTPS, par son nom de domaine": "notifications require the interface over HTTPS, by its domain name",
   "Lien :": "Link:",
