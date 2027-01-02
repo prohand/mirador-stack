@@ -114,3 +114,37 @@ func TestTropDeDomainesPasDeRelecture(t *testing.T) {
 		t.Errorf("%d domaines, %d clés", len(l), len(cles))
 	}
 }
+
+// Nom surveillé avant d'avoir une adresse : sa première adresse n'est pas un
+// détournement. Un nom retiré puis revenu ailleurs, ou un alias repris, si.
+func TestPremiereAdressePasUnDetournement(t *testing.T) {
+	const n = "cloud.example.org"
+	f := &fauxDNS{noms: map[string][]string{}}
+	perdu := false
+	s := &Suivi{DNS: f, Alias: func(context.Context, string) (string, bool, error) {
+		if perdu {
+			return "parti.example", true, nil
+		}
+		return "", false, nil
+	}}
+	t0 := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	var r Domaine
+	tour := func(jour int, adresses ...string) int {
+		f.noms[n] = adresses
+		h, c, _ := s.hotes(t.Context(), []nomHote{{n, true}}, r, false, t0.AddDate(0, 0, jour))
+		r = Domaine{Hotes: h, Changements: append(r.Changements, c...)}
+		return len(r.Detournes(func(string) bool { return false }))
+	}
+	if tour(0) != 0 || tour(1, "203.0.113.7") != 0 || len(r.Changements) != 0 {
+		t.Errorf("première adresse signalée : %+v", r.Changements)
+	}
+	if tour(2) != 0 || tour(3, "198.51.100.1") != 1 {
+		t.Errorf("retiré puis revenu ailleurs : pas signalé : %+v", r.Changements)
+	}
+	r, perdu = Domaine{}, true
+	tour(4)
+	perdu = false
+	if tour(5, "198.51.100.1") != 1 {
+		t.Errorf("alias perdu puis repris : pas signalé : %+v", r)
+	}
+}
