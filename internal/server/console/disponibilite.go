@@ -376,7 +376,7 @@ func (c *Console) postDisponibilite(q *req) {
 		c.retour(q, "/uptime", errors.New("élément inconnu"), "")
 		return
 	}
-	if err != nil || f < 50 || f > 100 {
+	if err != nil || !(f >= 50 && f <= 100) { // « NaN » compris : il effaçait tous les objectifs
 		c.retour(q, "/uptime", errors.New("objectif : un pourcentage entre 50 et 100 (ex. 99,5)"), "")
 		return
 	}

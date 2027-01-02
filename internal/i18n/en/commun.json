@@ -1101,6 +1101,7 @@
   "nombre de versions gardées enregistré (appliqué au prochain nettoyage, au plus tard dans 24 h)": "number of kept versions saved (applied at the next cleanup, within 24 h at most)",
   "nombre inconnu": "number unknown",
   "Noms DNS à résoudre": "DNS names to resolve",
+  "nombre attendu": "number expected",
   "Non": "No",
   "non": "no",
   "Non sain": "Unhealthy",

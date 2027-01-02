@@ -1124,13 +1124,13 @@ func (c *Console) postAgents(q *req) {
 					doc[ch.Nom] = n
 				case "mio":
 					// L'agent compte en octets : « 16 » était refusé (SPEC § 568).
-					x, err := strconv.ParseFloat(strings.Replace(v, ",", ".", 1), 64)
+					x, err := lireNombre(v)
 					if err != nil || x < 1 || x > 64 {
 						return fmt.Errorf("%s : de 1 à 64", ch.Titre)
 					}
 					doc[ch.Nom] = int(x * (1 << 20))
 				case "reel":
-					x, err := strconv.ParseFloat(strings.Replace(v, ",", ".", 1), 64)
+					x, err := lireNombre(v)
 					if err != nil {
 						return fmt.Errorf("%s : nombre", ch.Titre)
 					}

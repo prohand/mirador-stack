@@ -824,7 +824,7 @@ func lireSeuils(texte string) (out []Seuil, errs []error) {
 				continue
 			}
 		case 2:
-			v, err := strconv.ParseFloat(strings.Replace(champs[0], ",", ".", 1), 64)
+			v, err := lireNombre(champs[0])
 			if err == nil && couleursSeuils[champs[1]] {
 				out = append(out, Seuil{Valeur: &v, Couleur: champs[1]})
 				continue
@@ -859,7 +859,7 @@ func lireCorrespondances(texte string) (out []Correspondance, errs []error) {
 				if strings.TrimSpace(s) == "" {
 					return nil, nil
 				}
-				v, err := strconv.ParseFloat(strings.Replace(strings.TrimSpace(s), ",", ".", 1), 64)
+				v, err := lireNombre(s)
 				return &v, err
 			}
 			var e1, e2 error
@@ -870,7 +870,7 @@ func lireCorrespondances(texte string) (out []Correspondance, errs []error) {
 				continue
 			}
 		} else {
-			if _, err := strconv.ParseFloat(cle, 64); err != nil {
+			if _, err := lireNombre(cle); err != nil || strings.Contains(cle, ",") {
 				errs = append(errs, fmt.Errorf("correspondance %q : valeur numérique attendue", l))
 				continue
 			}
