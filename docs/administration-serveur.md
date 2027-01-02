@@ -701,6 +701,9 @@ MS dependance groupe:vms pve1                 # les VM dépendent de Proxmox
 MS dependance-supprimer 1
 ```
 
+Deux machines ne peuvent pas dépendre l'une de l'autre, même par l'intermédiaire d'une troisième : Mirador refuse. Et si
+des règles plus anciennes faisaient taire deux alertes l'une par l'autre, les deux partent.
+
 ### Conteneurs en boucle d'une même panne
 
 Quand plusieurs conteneurs redémarrent en boucle pour la même raison, vous recevez une seule alerte, sur la cause. Mirador
