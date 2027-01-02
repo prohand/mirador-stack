@@ -38,6 +38,12 @@ const (
 	profondeur   = 5
 	maxBalises   = 400_000 // XML : « < »
 	maxValeurs   = 200_000 // JSON : « { » et « , »
+	// SPEC § 625 : un rapport honnête en est très loin.
+	maxMorceau   = 64 << 10  // XML : une balise avec ses attributs, un commentaire, un texte
+	maxAttributs = 20_000    // XML : en tout
+	maxEntetes   = 256 << 10 // mail : tous ses en-têtes
+	maxTypeMail  = 64 << 10  // mail : un en-tête Content-Type
+	maxMorceaux  = 500       // mail : parties regardées, textes et parties vides compris
 )
 
 // Genres de rapport.
@@ -128,7 +134,10 @@ func Fichier(b []byte) ([]*Rapport, error) {
 
 // lecteur : octets encore permis une fois décompressés, tous niveaux et tous
 // fichiers compris. Quelques kilo-octets peuvent en contenir des milliards.
-type lecteur struct{ reste int }
+type lecteur struct {
+	reste int
+	vues  int // parties de mail déjà regardées
+}
 
 func (x *lecteur) fichier(b []byte, n int) ([]*Rapport, error) {
 	if n > profondeur {
@@ -148,6 +157,9 @@ func (x *lecteur) fichier(b []byte, n int) ([]*Rapport, error) {
 		}
 		return x.fichier(c, n+1)
 	case bytes.HasPrefix(b, []byte("PK\x03\x04")):
+		if bytes.Count(b, []byte("PK\x01\x02")) > maxParts { // compté avant : la liste des noms peut remplir la mémoire
+			return nil, errors.New("fichier compressé abîmé")
+		}
 		z, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
 		if err != nil || len(z.File) > maxParts {
 			return nil, errors.New("fichier compressé abîmé")
@@ -209,18 +221,30 @@ func (x *lecteur) plusieurs(nb int, un func(int) ([]byte, error), n int) (l []*R
 
 // message : pièces jointes d'un mail.
 func (x *lecteur) message(b []byte, n int) ([]*Rapport, error) {
+	if !entetesCourts(b) {
+		return nil, errPasRapport
+	}
 	m, err := mail.ReadMessage(bytes.NewReader(b))
 	if err != nil {
 		return nil, errPasRapport
 	}
-	parts, err := pieces(textproto.MIMEHeader(m.Header), m.Body, 0)
+	parts, err := x.pieces(textproto.MIMEHeader(m.Header), m.Body, 0)
 	if err != nil {
 		return nil, err
 	}
 	return x.plusieurs(len(parts), func(i int) ([]byte, error) { return parts[i], nil }, n)
 }
 
-func pieces(h textproto.MIMEHeader, corps io.Reader, n int) (l [][]byte, err error) {
+// entetesCourts : les en-têtes d'un mail finissent à la première ligne vide.
+func entetesCourts(b []byte) bool {
+	b = b[:min(len(b), maxEntetes)]
+	return bytes.Contains(b, []byte("\n\n")) || bytes.Contains(b, []byte("\n\r\n"))
+}
+
+func (x *lecteur) pieces(h textproto.MIMEHeader, corps io.Reader, n int) (l [][]byte, err error) {
+	if x.vues++; x.vues > maxMorceaux || len(h.Get("Content-Type")) > maxTypeMail {
+		return nil, errPasRapport
+	}
 	genre, p, err := mime.ParseMediaType(h.Get("Content-Type"))
 	if err != nil && genre == "" {
 		genre = "text/plain"
@@ -231,11 +255,11 @@ func pieces(h textproto.MIMEHeader, corps io.Reader, n int) (l [][]byte, err err
 		}
 		r := multipart.NewReader(corps, p["boundary"])
 		for len(l) < maxParts {
-			x, err := r.NextRawPart()
+			p, err := r.NextRawPart()
 			if err != nil { // fin, ou message coupé : ce qui est lu compte
 				break
 			}
-			y, err := pieces(x.Header, x, n+1)
+			y, err := x.pieces(p.Header, p, n+1)
 			if err != nil {
 				return nil, err
 			}
@@ -252,6 +276,10 @@ func pieces(h textproto.MIMEHeader, corps io.Reader, n int) (l [][]byte, err err
 	b, err := io.ReadAll(io.LimitReader(corps, TailleMax))
 	if err != nil && len(b) == 0 || strings.HasPrefix(genre, "text/plain") && !peutEtre(b) {
 		return nil, nil // texte du message
+	}
+	// Un message dans un message : chaque étage en garde une copie.
+	if x.reste -= len(b); x.reste <= 0 {
+		return nil, errTropGros
 	}
 	return [][]byte{b}, nil
 }
@@ -302,6 +330,74 @@ func (l ligneDMARC) source() Source {
 	return s
 }
 
+// xmlBorne : XML d'un inconnu. Le décodeur de Go garde en mémoire une balise
+// entière, avec tous ses attributs : 29 Ko compressés en contenaient assez pour
+// prendre 500 Mo (SPEC § 625). Les octets sont donc comptés un par un pendant la
+// lecture, et elle s'arrête au premier morceau trop long : rien à deviner sur
+// les guillemets, les commentaires ou les CDATA, c'est le décodeur qui les lit.
+type xmlBorne struct {
+	b         []byte
+	d         *xml.Decoder
+	lus       int // dans le morceau en cours
+	attributs int
+}
+
+func decodeurXML(b []byte) *xml.Decoder {
+	x := &xmlBorne{b: b}
+	x.d = xml.NewDecoder(x)
+	x.d.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil } // déjà fait
+	x.d.Strict = false
+	d := xml.NewTokenDecoder(x)
+	d.Strict = false
+	return d
+}
+
+// ReadByte : le décodeur lit octet par octet, sans rien prendre d'avance.
+func (x *xmlBorne) ReadByte() (byte, error) {
+	if len(x.b) == 0 {
+		return 0, io.EOF
+	}
+	if x.lus++; x.lus > maxMorceau {
+		return 0, errTropGros
+	}
+	c := x.b[0]
+	x.b = x.b[1:]
+	return c, nil
+}
+
+// Read : demandé par xml.NewDecoder, jamais appelé puisque ReadByte existe.
+func (x *xmlBorne) Read(p []byte) (int, error) {
+	if len(p) == 0 {
+		return 0, nil
+	}
+	c, err := x.ReadByte()
+	if err != nil {
+		return 0, err
+	}
+	p[0] = c
+	return 1, nil
+}
+
+// Token : un morceau (balise, texte, commentaire…).
+func (x *xmlBorne) Token() (xml.Token, error) {
+	x.lus = 0
+	t, err := x.d.RawToken()
+	if e, ok := t.(xml.StartElement); ok {
+		if x.attributs += len(e.Attr); x.attributs > maxAttributs {
+			return nil, errTropGros
+		}
+	}
+	return t, err
+}
+
+// abime : seule la taille mérite d'être dite, le reste n'est pas un rapport.
+func abime(err error) error {
+	if errors.Is(err, errTropGros) {
+		return errTropGros
+	}
+	return errPasRapport
+}
+
 func lireDMARC(b []byte) (*Rapport, error) {
 	if bytes.Count(b, []byte("<")) > maxBalises { // compté avant : une fois lu, il serait trop tard
 		return nil, errTropGros
@@ -316,9 +412,7 @@ func lireDMARC(b []byte) (*Rapport, error) {
 		}
 		b = l
 	}
-	d := xml.NewDecoder(bytes.NewReader(b))
-	d.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil } // déjà fait
-	d.Strict = false
+	d := decodeurXML(b)
 	r := &Rapport{Genre: DMARC}
 	for lus, racine := 0, false; lus < maxSources; {
 		x, err := d.Token()
@@ -326,7 +420,7 @@ func lireDMARC(b []byte) (*Rapport, error) {
 			break
 		}
 		if err != nil {
-			return nil, errPasRapport
+			return nil, abime(err)
 		}
 		e, ok := x.(xml.StartElement)
 		if !ok {
@@ -356,7 +450,7 @@ func lireDMARC(b []byte) (*Rapport, error) {
 			err = d.Skip()
 		}
 		if err != nil {
-			return nil, errPasRapport
+			return nil, abime(err)
 		}
 	}
 	if !r.nettoyer() {
