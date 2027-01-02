@@ -41,8 +41,10 @@ type donneesApercu struct {
 	Citations []citation
 	// Recherches : recherches de logs enregistrées (tous comptes) qui
 	// filtrent sur ce nom ; comptées seulement, elles sont personnelles.
-	Recherches int
-	Incomplet  bool // une lecture a échoué : la liste peut être incomplète
+	// AlertesLogs : alertes sur les logs, pareil. Les deux suivent le
+	// renommage (flotte.Renommer) ; à la suppression, elles restent.
+	Recherches, AlertesLogs int
+	Incomplet               bool // une lecture a échoué : la liste peut être incomplète
 }
 
 func (c *Console) pageApercuRenommer(q *req)  { c.pageApercu(q, false) }
@@ -197,8 +199,19 @@ func (c *Console) citations(ctx context.Context, d *donneesApercu, cite func(str
 			return err
 		}
 	}
+	citee := func(requete string) bool {
+		v, err := url.ParseQuery(requete)
+		return err == nil && (slices.Contains(v["host"], d.M.Nom) || slices.Contains(v["sans"], "host:"+d.M.Nom))
+	}
+	if err := lire(`SELECT nom, requete FROM alertes_logs WHERE ?1 > 0`, func(_, requete string) {
+		if citee(requete) {
+			d.AlertesLogs++
+		}
+	}); err != nil {
+		return err
+	}
 	return lire(`SELECT nom, requete FROM recherches_logs WHERE ?1 > 0`, func(_, requete string) {
-		if v, err := url.ParseQuery(requete); err == nil && slices.Contains(v["host"], d.M.Nom) {
+		if citee(requete) {
 			d.Recherches++
 		}
 	})

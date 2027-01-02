@@ -1,4 +1,5 @@
 {{/* Aperçu avant de renommer ou de supprimer une machine (SPEC § 278). Lecture seule : le bouton du bas envoie l'action d'avant. */}}
+{{define "apercu-logs"}}{{if .AlertesLogs}}<li>{{.AlertesLogs}} {{accord .AlertesLogs "alerte(s) sur les logs"}}</li>{{end}}{{if .Recherches}}<li>{{.Recherches}} {{accord .Recherches "recherche(s) de logs enregistrée(s)"}}</li>{{end}}{{end}}
 {{define "contenu"}}{{$d := .D}}{{$a := $d.A}}{{$n := $d.M.Nom}}
 <h1>{{if $d.Supprimer}}{{tf "Supprimer %s" $n}}{{else}}{{tf "Renommer %s" $n}}{{end}}</h1>
 {{if not $d.Supprimer}}<section class="carte"><form method="get" action="/machines/{{$n}}/rename" class="ligne">
@@ -6,16 +7,16 @@
 <button class="secondaire">{{t "Revoir"}}</button></form></section>{{end}}
 {{if $d.Refus}}<p class="message erreur">{{majuscule $d.Refus}}</p>{{end}}
 {{/* Nom refusé : rien d'autre à montrer. */}}{{if or $d.Supprimer (not $d.Refus)}}{{if $d.Incomplet}}<p class="message erreur">{{t "Une lecture a échoué : cette liste peut être incomplète (voir le journal du serveur)."}}</p>{{end}}
-{{if or $d.Citations $d.Recherches}}<section class="carte apercu-machine a-corriger"><h2>{{ic "attention"}}{{t "À corriger à la main"}}</h2>
+{{if or $d.Citations (and $d.Supprimer (or $d.Recherches $d.AlertesLogs))}}<section class="carte apercu-machine a-corriger"><h2>{{ic "attention"}}{{t "À corriger à la main"}}</h2>
 <p class="sous">{{if $d.Supprimer}}{{t "Ces réglages écrivent le nom de la machine. Ils restent, mais ne trouveront plus rien."}}{{else}}{{t "Ces réglages écrivent l'ancien nom. Mirador ne les change pas : ils ne viseront plus cette machine."}}{{end}}</p>
 <ul>{{range $d.Citations}}<li><span class="pastille attention">{{t .Genre}}</span> <a href="{{.Lien}}">{{.Nom}}</a></li>{{end}}
-{{if $d.Recherches}}<li>{{$d.Recherches}} {{accord $d.Recherches "recherche(s) de logs enregistrée(s)"}}</li>{{end}}</ul></section>
+{{if $d.Supprimer}}{{template "apercu-logs" $d}}{{end}}</ul></section>
 {{else if not $d.Incomplet}}<p class="message ok">{{t "Rien à corriger à la main : ni règle, ni tableau, ni silence."}}</p>{{end}}
 <section class="carte apercu-machine"><h2>{{if $d.Supprimer}}{{ic "corbeille"}}{{t "Ce qui part"}}{{else}}{{ic "ok"}}{{t "Ce qui suit tout seul"}}{{end}}</h2><ul>
 {{if $d.Supprimer}}<li>{{t "La machine, ses jetons, sa configuration, ses seuils, ses adresses SSH"}}</li>
 {{else}}<li>{{t "Son jeton, sa configuration, ses seuils, ses courbes et ses logs (rattachés au nouveau nom)"}}</li>{{end}}
 {{if $d.Alertes}}<li><a href="/alerts?machine={{$n}}">{{$d.Alertes}} {{accord $d.Alertes "alerte(s) en cours"}}</a>{{t " : "}}{{if $d.Supprimer}}{{accord $d.Alertes "fermée(s), avec une notification de fin"}}{{else}}{{accord $d.Alertes "fermée(s), puis rouverte(s) sous le nouveau nom : une notification de fin et une de début"}}{{end}}</li>{{end}}
-{{if $a.Taches}}<li>{{$a.Taches}} {{accord $a.Taches "tâche(s) planifiée(s)"}}</li>{{end}}
+{{if not $d.Supprimer}}{{template "apercu-logs" $d}}{{end}}{{if $a.Taches}}<li>{{$a.Taches}} {{accord $a.Taches "tâche(s) planifiée(s)"}}</li>{{end}}
 {{if $a.Changements}}<li>{{$a.Changements}} {{accord $a.Changements "changement(s) dans son historique"}}</li>{{end}}
 {{if $a.Carnet}}<li>{{$a.Carnet}} {{accord $a.Carnet "ligne(s) du carnet d'interventions"}}</li>{{end}}
 {{if $a.Maintenances}}<li>{{$a.Maintenances}} {{accord $a.Maintenances "maintenance(s)"}}</li>{{end}}

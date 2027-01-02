@@ -502,9 +502,12 @@ func (c *Console) lireNomsAnciens(ctx context.Context) {
 
 // suivreNoms : machine renommée ou supprimée ; ce que la mémoire range par
 // nom est relu tout de suite (réglage de lecture du pare-feu, compteur de
-// la page Cybersécurité).
+// la page Cybersécurité, alertes sur les logs).
 func (c *Console) suivreNoms(ctx context.Context) {
 	c.lireNomsAnciens(ctx)
+	if err := c.ChargerAlertesLogs(ctx, 0); err != nil {
+		c.journal.Warn("alertes sur les logs", "erreur", err)
+	}
 	c.chargerPareFeu(ctx)
 	c.oublierCompteurCyber()
 }
