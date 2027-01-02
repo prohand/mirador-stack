@@ -192,7 +192,7 @@ func TestAjoutSondeDepuisPageSondes(t *testing.T) {
 	_, corps, _ = b.get(cl, "/probes?ajout=1")
 	// Page à part, comme « Ajouter une machine » (SPEC § 264) : étapes,
 	// cartes « Quoi ? » ; « Depuis une machine » choisi s'il y a des agents.
-	for _, attendu := range []string{`<h1>Ajouter une sonde</h1>`, `class="etapes-ajout"`, `id="ajouter"`, `<a class="carte lien-carte choisi" aria-current="page" href="/probes?quoi=machine#ajouter">`,
+	for _, attendu := range []string{`</span>Ajouter une sonde</h1>`, `class="etapes-ajout"`, `id="ajouter"`, `<a class="carte lien-carte choisi" aria-current="page" href="/probes?quoi=machine#ajouter">`,
 		`href="/probes?quoi=http#ajouter"`, "<option>nas</option>", "2. Choisir la machine"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("ajout d'une sonde : %q absent", attendu)

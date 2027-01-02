@@ -1,14 +1,11 @@
-{{define "contenu"}}{{if .Admin}}<div class="titre-page titre-court"><h1>{{t "Cybersécurité"}}</h1></div>
-{{template "onglets-securite" .}}{{end}}
-{{if .D.Blocage}}<div class="page-flux">{{if not .Admin}}<div class="flux-tete"><h1>{{t "Flux bloqués"}}</h1></div>{{end}}
-{{template "flux-onglets" .D}}
-{{template "liste-blocage" .}}</div>{{else}}{{template "flux-vues" .}}{{end}}{{end}}
-
-{{define "flux-onglets"}}<div class="flux-onglets"><span class="segment">{{range .Vues}}<a href="{{.Lien}}" {{if .Actif}}class="actif" aria-current="page"{{end}}><svg class="icone" aria-hidden="true"><use href="#i-{{.Icone}}"></use></svg>{{.Nom}}{{with .N}} <span class="pastille attention" title="{{t "à confirmer"}}">{{.}}</span>{{end}}</a>{{end}}</span></div>{{end}}
+{{/* Les vues tout en haut, à la même place dans chacune (SPEC § 622) : sous les chiffres, elles sautaient en passant à la liste de blocage. */}}{{define "contenu"}}<div class="titre-page titre-court"><h1>{{if .Admin}}{{t "Cybersécurité"}}{{else}}{{t "Flux bloqués"}}{{end}}</h1></div>
+{{if .Admin}}{{template "onglets-securite" .}}{{end}}
+<nav class="segment pages-reglages onglets-cyber flux-onglets" aria-label="{{t "Parties de la page"}}">{{range .D.Vues}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="page"{{end}}><svg class="icone" aria-hidden="true"><use href="#i-{{.Icone}}"></use></svg>{{.Nom}}{{with .N}} <span class="pastille attention" title="{{t "à confirmer"}}">{{.}}</span>{{end}}</a>{{end}}</nav>
+{{if .D.Blocage}}<div class="page-flux">{{template "liste-blocage" .}}</div>{{else}}{{template "flux-vues" .}}{{end}}{{end}}
 
 {{define "flux-vues"}}{{$d := .D}}
 <div class="page-flux" {{if $d.Direct}}data-flux-direct="/blocked-flows/live{{if $d.Sortant}}?sens=sortant{{end}}"{{end}} data-flux-sens="{{$d.Sens}}">
-<div class="flux-tete">{{if not .Admin}}<h1>{{t "Flux bloqués"}}</h1>{{end}}{{if $d.Direct}}<span class="flux-direct" data-flux-etat><i></i>{{t "En direct"}}</span>{{end}}
+<div class="flux-tete">{{if $d.Direct}}<span class="flux-direct" data-flux-etat><i></i>{{t "En direct"}}</span>{{end}}
 <nav aria-label="{{t "Sens"}}"><span class="segment">{{range $d.Sensz}}<a href="{{.Lien}}" {{if .Actif}}class="actif" aria-current="page"{{end}}>{{.Nom}}</a>{{end}}</span></nav>
 <nav aria-label="{{t "Période"}}"><span class="segment periode">{{range $d.Periodes}}<a href="{{.Lien}}" {{if .Actif}}class="actif" aria-current="page"{{end}}>{{.Nom}}</a>{{end}}</span></nav></div>
 <p class="sous">{{if $d.Sortant}}{{t "Flux sortants vers Internet bloqués par vos pare-feu : ce que vos machines ont essayé de joindre."}}{{else}}{{t "Flux entrants depuis Internet bloqués par vos pare-feu : OPNsense (par le collecteur) et iptables de vos machines."}}{{end}}{{if $d.FiltreTexte}} <span class="pastille">{{t "Filtre :"}} {{$d.FiltreTexte}}</span> <a href="{{$d.SansFiltre}}">{{t "tout afficher"}}</a>{{end}}</p>{{if and $d.ListeActive (not $d.Sortant)}}<details class="aide-suite"><summary>{{t "En savoir plus"}}</summary><p class="aide">{{t "Les paquets que vos VPS jettent grâce à la liste de blocage n'y sont pas : voir l'onglet Liste de blocage."}}</p></details>{{end}}
@@ -19,7 +16,6 @@
 <div class="flux-case"><b>{{$d.B.NbPays}}</b><span>{{t "pays"}}</span></div>
 <div class="flux-case"><b>{{if $d.PortPrincipal}}{{$d.PortPrincipal}}{{else}}—{{end}}</b><span>{{t "port le plus visé"}}{{if $d.ServicePrincipal}} ({{$d.ServicePrincipal}}){{end}}</span></div>
 </div>
-{{template "flux-onglets" $d}}
 {{if eq $d.Vue "monde"}}
 <section class="flux-mappe" aria-label="{{t "Carte du monde"}}">
 <div class="flux-sur-carte carte-teintee">

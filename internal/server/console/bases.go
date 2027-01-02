@@ -151,8 +151,9 @@ type vueBases struct {
 	Collecteurs              []string     // pour l'aide
 	ASuivre, Caches          []baseDocker // Caches : Redis et Valkey
 	SauvegardesSuivies       bool
-	Fichiers, Petits         []baseFichier // SQLite, DuckDB (SPEC § 427)
-	NonCherchees             []nonCherchee // machines où elles ne sont pas cherchées (SPEC § 434)
+	Fichiers, Petits         []baseFichier   // SQLite, DuckDB (SPEC § 427)
+	Systeme                  []groupeSysteme // caches et outils du système (SPEC § 622)
+	NonCherchees             []nonCherchee   // machines où elles ne sont pas cherchées (SPEC § 434)
 	Ingestion                string
 }
 
@@ -161,7 +162,7 @@ func (c *Console) pageBases(q *req) {
 	v := vueBases{GarderPostgres: garderPostgres, GarderMy: garderMySQL, GarderRedis: garderRedis, GarderMongo: garderMongo}
 	v.Bases = c.lireBases(ctx, q.l, q.t)
 	trouvees := c.lireBasesDocker(ctx, q.l, q.t)
-	v.Fichiers, v.Petits = c.lireBasesFichier(ctx, q.t)
+	v.Fichiers, v.Petits, v.Systeme = c.lireBasesFichier(ctx, q.t)
 	v.NonCherchees = c.basesNonCherchees(ctx, q.t)
 	v.Ingestion = lireInterface(ctx, c.db).Ingestion
 	var machines []string

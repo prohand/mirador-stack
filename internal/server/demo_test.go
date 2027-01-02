@@ -1082,7 +1082,9 @@ func TestDemoInterface(t *testing.T) {
 	// SQLite et DuckDB (SPEC § 427).
 	for i, x := range [][]string{{"vm-docker", "/config/db/home.sqlite", "maison", "sqlite", "python3", "3.4e9", "2.1e7"}, {"vm-docker", "/data/ventes.duckdb", "tableau-bord", "duckdb", "java", "1.2e9", "0"},
 		{"vps-web", "/var/lib/fail2ban/fail2ban.sqlite3", "", "sqlite", "fail2ban-server", "4.6e7", "0"}, {"nas-backup", "/srv/photos/index.db", "", "sqlite", "photos", "9.1e8", "1.7e9"},
-		{"vps-web", "/var/lib/grafana/grafana.db", "", "sqlite", "grafana", "2.8e6", "0"}, {"vps-web", "/data/kuma.db", "kuma", "sqlite", "node", "6.5e5", "0"}} {
+		{"vps-web", "/var/lib/grafana/grafana.db", "", "sqlite", "grafana", "2.8e6", "0"}, {"vps-web", "/data/kuma.db", "kuma", "sqlite", "node", "6.5e5", "0"},
+		{"pve1", "/var/cache/fwupd/quirks.db", "", "sqlite", "fwupd", "8.2e6", "0"}, {"srv-test", "/var/cache/fwupd/quirks.db", "", "sqlite", "fwupd", "8.2e6", "0"}, {"vm-docker", "/var/cache/fwupd/quirks.db", "", "sqlite", "fwupd", "8.2e6", "0"},
+		{"vps-web", "/var/cache/fwupd/quirks.db", "", "sqlite", "fwupd", "8.2e6", "0"}, {"vps-web", "/var/lib/PackageKit/transactions.db", "", "sqlite", "packagekitd", "3.1e5", "0"}} {
 		o, _ := strconv.ParseFloat(x[5], 64)
 		j, _ := strconv.ParseFloat(x[6], 64)
 		mesure(x[0], "node", "mirador_base_fichier_info", fixe(1), "chemin", x[1], "conteneur", x[2], "moteur", x[3], "programme", x[4])

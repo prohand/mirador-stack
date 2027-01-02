@@ -1,4 +1,10 @@
 {
+  "%s. Flèches gauche et droite pour lire les valeurs.": "%s. Left and right arrows to read the values.",
+  "Courbe": "Chart",
+  "Voir les valeurs": "Show the values",
+  "Valeurs de la courbe": "Chart values",
+  "Jour": "Day",
+  "Total": "Total",
   " (survoler)": " (hover)",
   " · bandes : alertes · traits gris : événements": " · bands: alerts · grey lines: events",
   " · clic sur un nom : masquer la courbe": " · click a name: hide the line",

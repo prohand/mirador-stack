@@ -4,6 +4,7 @@ package console
 
 import (
 	"io/fs"
+	"os/exec"
 	"regexp"
 	"strings"
 	"testing"
@@ -38,6 +39,10 @@ func TestCourbesLeazone(t *testing.T) {
 			t.Errorf("%s : %d couleurs de courbes différentes, 8 attendues", sel, len(vues))
 		}
 	}
+	// Style de Leazone (bulle, légende au-dessus, valeurs en tableau, SPEC § 622) : ce thème seulement.
+	if n := strings.Count(css, "--courbe-bulle:"); n != 1 {
+		t.Errorf("--courbe-bulle posé %d fois, une seule attendue (thème Leazone)", n)
+	}
 	// Le dégradé n'est demandé que par ce thème, et le script sait le dessiner.
 	if n := strings.Count(css, "--courbe-degrade:"); n != 1 {
 		t.Errorf("--courbe-degrade posé %d fois, une seule attendue (thème Leazone)", n)
@@ -50,5 +55,41 @@ func TestCourbesLeazone(t *testing.T) {
 		if !strings.Contains(string(js), r) {
 			t.Errorf("graphes.js : %q absent", r)
 		}
+	}
+}
+
+// Repères de l'axe : 2 à 5 pas ronds, le dernier au-dessus de la plus haute
+// valeur ; points seuls entre deux trous : les seuls dessinés.
+func TestGraduationsLeazone(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node absent")
+	}
+	js, err := fs.ReadFile(fichiers, "statique/graphes.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	morceau := func(debut, fin string) string {
+		_, s, ok := strings.Cut(string(js), debut)
+		s, _, ok2 := strings.Cut(s, fin)
+		if !ok || !ok2 {
+			t.Fatalf("morceau introuvable : %q", debut)
+		}
+		return debut + s
+	}
+	script := morceau("function enOctets(u)", "function formaterAxe(") + morceau("function graduations(", "// quandBulle") + `
+var o = [[100,"percent"],[1,"percentunit"],[36349,"nombre"],[1632,"req/min"],[0.15,""],[3,""],[3*1024*1024*1024,"bytes"],[700*1024,"Bps"]].map(function (c) {
+  var p = graduations(c[0], c[1]), n = Math.ceil(c[0] / p - 1e-9);
+  if (n < 2 || n > 5) { throw new Error(c + " : " + n + " pas"); }
+  return p;
+});
+o.push(pointsSeuls({ data: [[], [1, null, 3, null, 5, 6, null, 8]] }, 1).join("-"));
+console.log(o.join("|"));`
+	sortie, err := exec.Command(node, "-e", script).CombinedOutput() // #nosec G204 -- test
+	if err != nil {
+		t.Fatalf("%v\n%s", err, sortie)
+	}
+	if g, veut := strings.TrimSpace(string(sortie)), "25|0.25|10000|500|0.05|1|1073741824|262144|0-2-7"; g != veut {
+		t.Errorf("repères : %s\nattendu : %s", g, veut)
 	}
 }

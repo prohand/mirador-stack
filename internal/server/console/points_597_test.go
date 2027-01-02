@@ -45,11 +45,11 @@ func TestFilWebhooksEtCyber(t *testing.T) {
 		return s.String() + "</nav>"
 	}
 	_, page, _ := b.get(c, "/integrations/webhooks/new")
-	pageContient(t, page, []string{fil("/integrations", "Intégrations"), "<h1>Nouveau webhook entrant</h1>"}, []string{`class="fil"`})
+	pageContient(t, page, []string{fil("/integrations", "Intégrations"), "</span>Nouveau webhook entrant</h1>"}, []string{`class="fil"`})
 	_, page, _ = b.get(c, "/cybersecurity?vue=machines&machine=web1")
-	pageContient(t, page, []string{fil("/cybersecurity", "Cybersécurité", "/cybersecurity?vue=machines", "Machines"), "<h1>web1</h1>"}, []string{"‹ ", "onglets-cyber"})
+	pageContient(t, page, []string{fil("/cybersecurity", "Cybersécurité", "/cybersecurity?vue=machines", "Machines"), "</span>web1</h1>"}, []string{"‹ ", "onglets-cyber"})
 	_, page, _ = b.get(c, "/cybersecurity?vue=machines")
-	pageContient(t, page, []string{"<h1>Cybersécurité</h1>", "onglets-cyber"}, []string{"fil-ariane"})
+	pageContient(t, page, []string{"</span>Cybersécurité</h1>", "onglets-cyber"}, []string{"fil-ariane"})
 
 	csrf := b.csrf(c, pagePers)
 	b.post(c, "/cybersecurity", url.Values{"csrf": {csrf}, "action": {"personne-enregistrer"}, "nom": {"Léa"}})
@@ -59,7 +59,7 @@ func TestFilWebhooksEtCyber(t *testing.T) {
 		t.Fatal("Léa absente de la liste")
 	}
 	_, page, _ = b.get(c, pagePers+"&personne="+m[1])
-	pageContient(t, page, []string{fil("/cybersecurity", "Cybersécurité", "/cybersecurity?vue=personnes", "Personnes"), "<h1>Léa</h1>"}, []string{"‹ ", "onglets-cyber"})
+	pageContient(t, page, []string{fil("/cybersecurity", "Cybersécurité", "/cybersecurity?vue=personnes", "Personnes"), "</span>Léa</h1>"}, []string{"‹ ", "onglets-cyber"})
 	// Retirée de la liste (lien d'un ancien message) : page claire, avec un retour.
 	code, page, _ := b.get(c, pagePers+"&personne=inconnue")
 	if code != 404 {

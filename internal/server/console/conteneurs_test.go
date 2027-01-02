@@ -63,7 +63,7 @@ func TestPageConteneurs(t *testing.T) {
 	}
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(cl, "/containers")
-	for _, attendu := range []string{`">Conteneurs</h1>`,
+	for _, attendu := range []string{`</span>Conteneurs</h1>`,
 		// Bandeau : raison de chaque problème.
 		"2 conteneurs à regarder", "non sain, test de santé en échec : « connexion refusée (postgres:5432) »",
 		"arrêté alors qu&#39;il doit redémarrer (politique « unless-stopped »), code de sortie 137 (tué : mémoire ou arrêt forcé)",
@@ -179,7 +179,7 @@ func TestFicheConteneur(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("code %d", code)
 	}
-	for _, attendu := range []string{"<h1>appli</h1>", "En marche · Non sain",
+	for _, attendu := range []string{"</span>appli</h1>", "En marche · Non sain",
 		// Pastilles.
 		"ghcr.io/exemple/appli:2.4.1", `projet <a href="/containers?machine=web1">site</a>`, "redémarrage : unless-stopped", "démarré il y a 3 j", "port 8080 → 80",
 		// Pourquoi : sortie du test, dernières erreurs (sans les lignes normales ni l'autre conteneur).

@@ -112,6 +112,140 @@ var mettre = function (t) {
     };
   }
 
+  // Thème « Leazone » (SPEC § 622, --courbe-bulle: 1) : courbes dessinées comme
+  // dans Leazone. Légende au-dessus, lignes horizontales seules, bulle au
+  // survol, flèches du clavier, valeurs en tableau sous la courbe.
+  function enBulle() { return getComputedStyle(document.documentElement).getPropertyValue("--courbe-bulle").trim() === "1"; }
+  // graduations : 4 ou 5 repères ronds de bas à haut (haut compris).
+  function graduations(haut, unite) {
+    if (unite === "percent") { return 25; }
+    if (unite === "percentunit") { return 0.25; }
+    var brut = haut / 4, k;
+    if (enOctets(unite)) { for (k = 0; k < PAS_OCTETS.length && PAS_OCTETS[k] < brut; k++) { /* pas suivant */ } return PAS_OCTETS[Math.min(k, PAS_OCTETS.length - 1)]; }
+    var p = Math.pow(10, Math.floor(Math.log10(brut)));
+    return [1, 2, 2.5, 5, 10].map(function (m) { return m * p; }).filter(function (s) { return s >= brut * 0.999; })[0] || 10 * p;
+  }
+  // Points seuls entre deux trous : aucun trait ne passe par eux.
+  function pointsSeuls(u, si) {
+    var v = u.data[si], l = [];
+    for (var k = 0; k < v.length; k++) { if (v[k] !== null && v[k] !== undefined && (k === 0 || v[k - 1] === null) && (k === v.length - 1 || v[k + 1] === null)) { l.push(k); } }
+    return l;
+  }
+  // quandBulle : moment d'un point, dans la bulle et le tableau des valeurs.
+  function quandBulle(d, k) { return d.tranche ? trancheFr(d.x[k], d.tranche) : dateFr(d.x[k]); }
+  var LIGNES_BULLE = 10;
+  function ecrireBulle(el, u, d, valeur) {
+    var k = u.cursor.idx, b = el.bulle;
+    if (!b) { return; }
+    if (k === null || k === undefined || u.cursor.left < 0 || !(el.survolee || el.auClavier)) { b.hidden = true; return; }
+    b.textContent = "";
+    var tete = document.createElement("p"), ul = document.createElement("ul"), total = 0, empile = d.empile && d.series.length > 1;
+    tete.textContent = quandBulle(d, k);
+    b.appendChild(tete);
+    var lignes = [];
+    d.series.forEach(function (s, i) {
+      if (!u.series[i + 1].show) { return; }
+      total += s.v[k] || 0;
+      lignes.push({ nom: s.nom, v: s.v[k], texte: valeur(i, k), couleur: couleurDe(s, i) });
+    });
+    if (d.precedent && d.series.length === 1) { lignes.push({ nom: T("Il y a 7 jours"), v: null, texte: formater(d.precedent[k], d.unite), couleur: couleurVar("--pale") }); }
+    // Aires empilées : dans l'ordre où on les voit, la plus haute en premier. Trop de courbes : les plus grandes.
+    if (empile) { lignes.reverse(); }
+    var reste = lignes.length - LIGNES_BULLE;
+    if (reste > 0) { lignes = lignes.slice().sort(function (x, y) { return (y.v || 0) - (x.v || 0); }).slice(0, LIGNES_BULLE); }
+    lignes.forEach(function (l) {
+      var li = document.createElement("li"), i = document.createElement("i"), v = document.createElement("b"), n = document.createElement("span");
+      i.style.background = l.couleur;
+      v.textContent = l.texte;
+      n.textContent = l.nom;
+      li.appendChild(i); li.appendChild(v); li.appendChild(n);
+      ul.appendChild(li);
+    });
+    b.appendChild(ul);
+    if (reste > 0 || empile) {
+      var bas = document.createElement("p");
+      bas.className = "bulle-total";
+      if (empile) {
+        var t = document.createElement("b");
+        t.textContent = formater(total, d.unite);
+        bas.appendChild(t);
+        bas.appendChild(document.createTextNode(" " + T("au total")));
+      }
+      if (reste > 0) { bas.appendChild(document.createTextNode((empile ? " · " : "") + mettre(T("+ %d autres"), reste))); }
+      b.appendChild(bas);
+    }
+    b.hidden = false;
+    // Du côté où il y a la place, sans sortir de la courbe.
+    var x = u.cursor.left, large = u.over.clientWidth, l = b.offsetWidth;
+    b.style.left = Math.max(0, Math.min(x > large / 2 ? x - l - 12 : x + 12, large - l)) + "px";
+  }
+  // poserBulle : bulle, survol et flèches du clavier de la courbe.
+  function poserBulle(el, u, d) {
+    el.bulle = document.createElement("div");
+    el.bulle.className = "bulle-courbe";
+    el.bulle.hidden = true;
+    el.bulle.setAttribute("role", "status");
+    u.over.appendChild(el.bulle);
+    u.over.tabIndex = 0;
+    u.over.setAttribute("role", "group");
+    u.over.setAttribute("aria-label", mettre(T("%s. Flèches gauche et droite pour lire les valeurs."), titreDe(el) || T("Courbe")));
+    function aller(k) {
+      // Seulement les instants affichés (zoom).
+      var a = u.valToIdx(u.scales.x.min), b = u.valToIdx(u.scales.x.max);
+      k = Math.max(a, Math.min(b, k));
+      u.setCursor({ left: u.valToPos(d.x[k], "x"), top: 1 });
+    }
+    u.over.addEventListener("mouseenter", function () { el.survolee = true; el.auClavier = false; });
+    u.over.addEventListener("mouseleave", function () { el.survolee = false; el.bulle.hidden = true; });
+    u.over.addEventListener("focus", function () {
+      if (!u.over.matches(":focus-visible")) { return; }
+      el.auClavier = true;
+      aller(d.x.length - 1);
+    });
+    u.over.addEventListener("blur", function () { if (el.auClavier) { el.auClavier = false; u.setCursor({ left: -10, top: -10 }); el.bulle.hidden = true; } });
+    u.over.addEventListener("keydown", function (e) {
+      var k = u.cursor.idx === null || u.cursor.idx === undefined ? d.x.length - 1 : u.cursor.idx;
+      if (e.key === "ArrowLeft") { k--; } else if (e.key === "ArrowRight") { k++; } else if (e.key === "Home") { k = 0; } else if (e.key === "End") { k = d.x.length - 1; } else if (e.key === "Escape" && !el.bulle.hidden) { el.bulle.hidden = true; return; } else { return; }
+      e.preventDefault();
+      el.auClavier = true;
+      aller(k);
+    });
+  }
+  // « Voir les valeurs » : tableau sous la courbe, rempli quand on l'ouvre.
+  function poserValeurs(el, d, valeur) {
+    if (!el.valeurs) {
+      var det = document.createElement("details"), s = document.createElement("summary"), boite = document.createElement("div");
+      det.className = "valeurs-courbe";
+      s.textContent = T("Voir les valeurs");
+      boite.className = "valeurs-boite";
+      boite.tabIndex = 0;
+      boite.setAttribute("role", "region");
+      boite.setAttribute("aria-label", T("Valeurs de la courbe"));
+      det.appendChild(s); det.appendChild(boite);
+      (el.survol || el).insertAdjacentElement("afterend", det);
+      det.addEventListener("toggle", function () { if (det.open) { det.remplir(); } });
+      el.valeurs = det;
+    }
+    el.valeurs.remplir = function () {
+      var table = document.createElement("table"), tete = table.createTHead().insertRow(), corps = table.createTBody(), empile = d.empile && d.series.length > 1;
+      function titre(t) { var th = document.createElement("th"); th.scope = "col"; th.textContent = t; tete.appendChild(th); }
+      titre(d.tranche >= 86400 ? T("Jour") : T("Heure"));
+      d.series.forEach(function (s) { titre(s.nom); });
+      if (empile) { titre(T("Total")); }
+      for (var k = d.x.length - 1; k >= 0; k--) {
+        var tr = corps.insertRow(), total = 0;
+        tr.insertCell().textContent = quandBulle(d, k);
+        d.series.forEach(function (s, i) { total += s.v[k] || 0; tr.insertCell().textContent = valeur(i, k); });
+        if (empile) { tr.insertCell().textContent = formater(total, d.unite); }
+      }
+      var boite = el.valeurs.lastChild, haut = boite.scrollTop;
+      boite.textContent = "";
+      boite.appendChild(table);
+      boite.scrollTop = haut;
+    };
+    if (el.valeurs.open) { el.valeurs.remplir(); }
+  }
+
   // Dates en français (légende au survol, axe des temps), ou en anglais.
   var MOIS = EN ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
     : ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
@@ -814,7 +948,7 @@ var mettre = function (t) {
   function afficher(el, d) {
     el.classList.remove("vide");
     marquerVide(el, false);
-    var donnees = [d.x];
+    var bulle = enBulle(), donnees = [d.x];
     var seule = d.series.length === 1;
     var series = [{ label: T("Heure"), value: function (u, v, si, k) {
       if (v === null || v === undefined) { return "—"; }
@@ -842,7 +976,7 @@ var mettre = function (t) {
           return x === null ? pied : (pied === null ? 0 : pied) + x;
         });
         if (d.barres) { bas[i] = avant || cumul.map(function () { return 0; }); return cumul; }
-        if (dessous) { bandes.push({ series: [i + 1, dessous], fill: couleurs[i] + "55" }); } else { premiere = i + 1; }
+        if (dessous) { bandes.push({ series: [i + 1, dessous], fill: couleurs[i] + (bulle ? "2E" : "55") }); } else { premiere = i + 1; }
         dessous = i + 1;
         return cumul;
       });
@@ -851,15 +985,18 @@ var mettre = function (t) {
     // Fourchette (SPEC § 456) : surface entre la médiane et le p95.
     var fourchette = !!d.fourchette && d.series.length === 2;
     if (fourchette) { bandes = [{ series: [2, 1], fill: couleurs[1] + "26" }]; }
+    // valeur : valeur d'une courbe à un instant, comme elle s'écrit.
+    function valeur(i, k, x) {
+      var s = d.series[i], v = k === null || k === undefined ? x : s.v[k];
+      if (v === null && d.calme && d.calme.indexOf(k) >= 0) { return d.sans_duree && d.sans_duree.indexOf(k) >= 0 ? T("sans durée") : T("aucune requête"); }
+      return (s.au_dela && s.au_dela.indexOf(k) >= 0 ? "> " : "") + formater(v, d.unite);
+    }
     d.series.forEach(function (s, i) {
       var c = couleurs[i];
-      series.push({ label: s.nom, stroke: c, width: empile ? 1 : 1.75, spanGaps: false, show: !cachees[s.nom],
-        fill: fourchette ? function () { return null; } : empile ? function (u, si) { return si === premiere ? c + "55" : null; } : (seule ? fondCourbe(c) : undefined),
-        value: function (u, x, si, k) {
-          var v = k === null || k === undefined ? x : s.v[k];
-          if (v === null && d.calme && d.calme.indexOf(k) >= 0) { return d.sans_duree && d.sans_duree.indexOf(k) >= 0 ? T("sans durée") : T("aucune requête"); }
-          return (s.au_dela && s.au_dela.indexOf(k) >= 0 ? "> " : "") + formater(v, d.unite);
-        } });
+      series.push({ label: s.nom, stroke: c, width: bulle ? (empile ? 1.5 : 2) : empile ? 1 : 1.75, spanGaps: false, show: !cachees[s.nom],
+        points: bulle ? { show: true, size: 5, width: 0, fill: c, filter: pointsSeuls } : undefined,
+        fill: fourchette ? function () { return null; } : empile ? function (u, si) { return si === premiere ? c + (bulle ? "2E" : "55") : null; } : (seule ? fondCourbe(c) : undefined),
+        value: function (u, x, si, k) { return valeur(i, k, x); } });
     });
     if (d.barres) {
       series.slice(1).forEach(function (s, i) {
@@ -867,7 +1004,7 @@ var mettre = function (t) {
         s.fill = couleurs[i];
         s.width = 1;
         s.points = { show: false };
-        s.paths = uPlot.paths.bars({ size: [0.8, 64], align: 1, disp: {
+        s.paths = uPlot.paths.bars({ size: bulle ? [0.7, 28] : [0.8, 64], align: 1, disp: {
           y0: { unit: 1, values: function () { return bas[i] || donnees[i + 1].map(function () { return 0; }); } },
           y1: { unit: 1, values: function (u, si) { return u.data[si]; } } } });
       });
@@ -917,6 +1054,7 @@ var mettre = function (t) {
         var bas = Math.min(mn, 0); // depuis zéro : pas de petite variation grossie
         if (haut === bas) { haut = bas + 1; }
         if (d.fourchette) { haut += (haut - bas) * 0.14; } // place de la valeur la plus haute
+        if (bulle && bas === 0 && haut !== plafond) { var pas = graduations(haut, d.unite === "percent" || d.unite === "percentunit" ? "" : d.unite); haut = Math.ceil(haut / pas - 1e-9) * pas; } // haut sur un repère
         return [bas, haut];
       } } },
       axes: [
@@ -929,7 +1067,10 @@ var mettre = function (t) {
             (vals || []).forEach(function (v) { n = Math.max(n, String(v).length); });
             return Math.max(48, n * 7 + 18);
           },
-          values: function (u, vals) { return vals.map(function (v) { return formaterAxe(v, d.unite); }); } }
+          values: function (u, vals) { return vals.map(function (v) {
+            var txt = formaterAxe(v, d.unite);
+            return bulle ? txt.replace(/[.,]0+(?= |$)/, "") : txt; // « 75 % », « 1 k »
+          }); } }
       ],
       hooks: {
         setSelect: [function (u) {
@@ -983,16 +1124,43 @@ var mettre = function (t) {
         }]
       }
     };
+    if (bulle) {
+      var police = "11px " + getComputedStyle(document.body).fontFamily;
+      opts.legend.markers = { width: 0, stroke: null, fill: function (u, si) { return couleurs[si - 1] || couleurVar("--pale"); } };
+      opts.cursor.points = d.barres ? { show: false } : { size: 9, width: 2, stroke: function () { return couleurVar("--carte"); }, fill: function (u, si) { return d.series[si - 1] ? couleurs[si - 1] : couleurVar("--pale"); } };
+      opts.axes.forEach(function (a) { a.font = police; a.ticks = { show: false }; });
+      opts.axes[0].grid = { show: false };
+      opts.axes[0].size = 26;
+      opts.axes[1].size = function (u, vals) { // largeur du plus long repère
+        var n = 0;
+        u.ctx.save();
+        u.ctx.font = police;
+        (vals || []).forEach(function (v) { n = Math.max(n, u.ctx.measureText(String(v)).width); });
+        u.ctx.restore();
+        return Math.ceil(n) + 14;
+      };
+      opts.axes[1].splits = function (u, axe, mn, mx) {
+        if (mn < 0) { return [mn, mn / 2, 0, mx / 2, mx]; }
+        var pas = plafond !== null && mx === plafond ? graduations(mx, d.unite) : graduations(mx, d.unite === "percent" || d.unite === "percentunit" ? "" : d.unite), l = [];
+        for (var k = 0; k * pas <= mx * 1.0001; k++) { l.push(k * pas); }
+        return l;
+      };
+      opts.hooks.setCursor.push(function (u) { ecrireBulle(el, u, d, valeur); });
+    }
     if (d.tranche) { // le curseur désigne la tranche où il est, pas l'instant le plus proche
       opts.cursor.dataIdx = function (u, si, idx, x) { return idx > 0 && u.data[0][idx] > x ? idx - 1 : idx; };
     }
-    if (enOctets(d.unite)) { opts.axes[1].incrs = PAS_OCTETS; }
-    if (d.unite === "nombre" && d.tranche) { // pas de « demi-message » sur l'axe
+    if (enOctets(d.unite) && !bulle) { opts.axes[1].incrs = PAS_OCTETS; }
+    if (d.unite === "nombre" && d.tranche && !bulle) { // pas de « demi-message » sur l'axe
       opts.axes[1].incrs = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5, 1e6];
     }
     if (el.u) { el.u.destroy(); }
     el.textContent = "";
+    el.survolee = false;
     el.u = new uPlot(opts, donnees, el);
+    el.classList.toggle("avec-bulle", bulle);
+    el.classList.toggle("seule", seule);
+    if (bulle) { poserBulle(el, el.u, d); }
     if (dernier >= 0) { el.u.setLegend({ idx: dernier }, false); }
     legendeAuClavier(el.u);
     legendeCourte(el, d, dernier);
@@ -1006,6 +1174,7 @@ var mettre = function (t) {
       el.survol.className = "survol-annotation vide";
       el.parentNode.insertBefore(el.survol, el.nextSibling);
     }
+    if (bulle) { poserValeurs(el, d, valeur); }
     majIndice(el, seuil !== null, !!avecAn, !!d.habitude);
     valeurMoyenne(el, d);
     filtrer(el, d.series.length);

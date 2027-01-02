@@ -1811,6 +1811,9 @@ If a database is missing:
   machines without a root helper, those whose helper is too old or lacks a permission, and the command to run again.
 - **It is in an LXC or Incus container**: install an agent inside, because the host's agent doesn't look into them.
 
+Small databases that come with the system (firmware, packages…) are kept apart, in “System databases” under the table: one
+line per file, with the number of machines.
+
 Encrypted databases aren't found, and browser databases are left out on purpose. Only the 30 largest databases of each
 machine are kept.
 

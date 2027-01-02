@@ -1,7 +1,8 @@
 {{define "contenu"}}{{$d := .D}}
 {{/* Tout ce qui s'active ou se coupe, sur une seule page (SPEC § 283). */}}
-<div class="titre-page"><div><h1>{{t "Fonctions"}}</h1><p>{{t "Tout ce qui s'active ou se coupe dans Mirador. Éteindre ne supprime pas l'historique, sauf si c'est écrit ; un équipement ou un canal déjà en service reste affiché."}}</p></div></div>
+<div class="titre-page titre-court"><h1>{{t "Fonctions"}}</h1></div>
 {{template "onglets-reglages" (onglet $ "fonctions")}}
+<p class="sous">{{t "Tout ce qui s'active ou se coupe dans Mirador. Éteindre ne supprime pas l'historique, sauf si c'est écrit ; un équipement ou un canal déjà en service reste affiché."}}</p>
 <form method="post" action="/settings/features" data-garde data-barre-enregistrer id="modules" class="form-fonctions">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="fonctions">
 {{range $d.Groupes}}<section class="carte"><h2>{{icDe .Titre "reglages"}}{{t .Titre}}</h2><div class="fonctions">
 {{range .Lignes}}<div class="fonction{{if .Vide}} a-remplir{{end}}" id="{{.Cle}}"><label class="case"><input type="checkbox" name="{{.Champ}}" value="1"{{if .Coche}} checked{{end}}{{if or .Vide (not $.Admin)}} disabled{{end}}{{with .Code}} data-code-case="{{.}}"{{end}}> <span><strong>{{t .Titre}}</strong>{{with .Etat}}{{if .Texte}} <span class="pastille {{.Classe}}">{{t .Texte}}</span>{{end}}{{end}}<small class="doux">{{t .Aide}}</small>{{with .Dehors}}<small class="dehors"><b>{{t "Dehors :"}}</b> {{t .}}</small>{{end}}</span></label>{{if and .Page (not .Vide)}}<input type="hidden" name="vu_{{.Champ}}" value="{{if .Coche}}1{{else}}0{{end}}">{{end}}

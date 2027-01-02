@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,12 +21,18 @@ import (
 // requêtes : taille, progression, journal et dernière écriture.
 
 const (
-	parFichier         = `max by (instance, conteneur, chemin) `
-	exprFichiersBases  = `max by (instance, conteneur, chemin, moteur, programme) (timestamp(mirador_base_fichier_info))`
-	exprFichiersTrouve = `count(mirador_base_fichier_info)`
+	parFichier        = `max by (instance, conteneur, chemin) `
+	exprFichiersBases = `max by (instance, conteneur, chemin, moteur, programme) (timestamp(mirador_base_fichier_info))`
+	// Sans celles du système : seules, elles ne font pas apparaître la page au menu.
+	exprFichiersTrouve = `count(mirador_base_fichier_info{chemin!~"(?:` + dossiersSysteme + `)/.*"} or mirador_base_fichier_info{conteneur!=""})`
 
-	maxFichiersBases = 500
-	petiteBase       = 1 << 20
+	// Bases du système (SPEC § 622) : caches, firmware, paquets. Les mêmes sur
+	// toutes les machines, elles cachaient les vraies bases.
+	dossiersSysteme = `/var/cache|/var/lib/fwupd|/var/lib/PackageKit|/var/lib/dnf|/var/lib/rpm|/var/lib/command-not-found|/usr/lib/sysimage`
+
+	maxFichiersBases   = 500
+	maxFichiersSysteme = 5000 // comptées à part : elles ne prennent pas la place des vraies
+	petiteBase         = 1 << 20
 	// Mêmes seuils que l'alerte JournalBaseGonfle.
 	journalGonfle = 1e9
 )
@@ -67,14 +74,47 @@ func (b baseFichier) MontrerJournal() bool {
 	return b.Journal >= 16<<20 || b.Journal > max(b.Octets, petiteBase)
 }
 
-// lireBasesFichier : les plus grosses d'abord, les petites à part.
-func (c *Console) lireBasesFichier(ctx context.Context, t time.Time) (grandes, petites []baseFichier) {
+var reDossierSysteme = regexp.MustCompile(`^(?:` + dossiersSysteme + `)/`)
+
+// baseSysteme : dans un conteneur, le dossier appartient à l'application, pas
+// au système.
+func baseSysteme(chemin, conteneur string) bool {
+	return conteneur == "" && reDossierSysteme.MatchString(chemin)
+}
+
+// groupeSysteme : une base du système, une seule ligne pour toutes les
+// machines qui l'ont.
+type groupeSysteme struct {
+	baseFichier
+	Machines []string
+}
+
+func grouperSysteme(l []baseFichier) (g []groupeSysteme) {
+	slices.SortFunc(l, func(a, b baseFichier) int {
+		return cmp.Or(cmp.Compare(a.Chemin, b.Chemin), cmp.Compare(a.Moteur, b.Moteur), comparerNaturel(a.Machine, b.Machine))
+	})
+	for _, b := range l {
+		n := len(g) - 1
+		if n < 0 || g[n].Chemin != b.Chemin || g[n].Moteur != b.Moteur {
+			g, n = append(g, groupeSysteme{baseFichier: baseFichier{Chemin: b.Chemin, Moteur: b.Moteur}}), n+1
+		}
+		g[n].Machines = append(g[n].Machines, b.Machine)
+		g[n].Octets += b.Octets + b.Journal
+		g[n].Programme = cmp.Or(g[n].Programme, b.Programme)
+	}
+	slices.SortStableFunc(g, func(a, b groupeSysteme) int { return cmp.Compare(b.Octets, a.Octets) })
+	return g
+}
+
+// lireBasesFichier : les plus grosses d'abord, les petites à part, et celles
+// du système regroupées.
+func (c *Console) lireBasesFichier(ctx context.Context, t time.Time) (grandes, petites []baseFichier, systeme []groupeSysteme) {
 	ech, err := c.instant(ctx, exprFichiersBases, t)
 	if err != nil {
 		if !errors.Is(err, errSansMetriques) {
 			c.lectureRatee(ctx, "bases en fichier", err)
 		}
-		return nil, nil
+		return nil, nil, nil
 	}
 	// Programme changé : deux séries pendant quelques minutes, la plus
 	// récente compte.
@@ -85,16 +125,22 @@ func (c *Console) lireBasesFichier(ctx context.Context, t time.Time) (grandes, p
 		return g("instance") + "\x00" + g("conteneur") + "\x00" + g("chemin")
 	}
 	par := map[string]*baseFichier{}
+	nb := map[bool]int{}
 	for _, e := range ech {
 		g := e.Etiquettes.Get
 		moteur := moteursFichier[g("moteur")]
-		if g("instance") == "" || g("chemin") == "" || moteur == "" || anciens[g("instance")] != "" || par[cle(e)] != nil || len(par) >= maxFichiersBases {
+		if g("instance") == "" || g("chemin") == "" || moteur == "" || anciens[g("instance")] != "" || par[cle(e)] != nil {
 			continue
 		}
+		s := baseSysteme(g("chemin"), g("conteneur"))
+		if s && nb[s] >= maxFichiersSysteme || !s && nb[s] >= maxFichiersBases {
+			continue
+		}
+		nb[s]++
 		par[cle(e)] = &baseFichier{Machine: g("instance"), Chemin: g("chemin"), Conteneur: g("conteneur"), Moteur: moteur, Programme: g("programme")}
 	}
 	if len(par) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	lire := func(expr string, f func(b *baseFichier, v float64)) {
 		ech, err := c.instant(ctx, parFichier+`(`+expr+`)`, t)
@@ -120,10 +166,14 @@ func (c *Console) lireBasesFichier(ctx context.Context, t time.Time) (grandes, p
 	lire(`last_over_time(mirador_base_fichier_octets`+fenetreBases+` offset 7d)`, func(b *baseFichier, v float64) {
 		b.Prise, b.Connue = b.Octets-int64(v), true
 	})
+	var aGrouper []baseFichier
 	for _, b := range par {
-		if b.Octets+b.Journal < petiteBase {
+		switch {
+		case baseSysteme(b.Chemin, b.Conteneur) && !b.JournalGonfle(): // journal qui déborde : reste en vue
+			aGrouper = append(aGrouper, *b)
+		case b.Octets+b.Journal < petiteBase:
 			petites = append(petites, *b)
-		} else {
+		default:
 			grandes = append(grandes, *b)
 		}
 	}
@@ -132,7 +182,7 @@ func (c *Console) lireBasesFichier(ctx context.Context, t time.Time) (grandes, p
 			return cmp.Or(cmp.Compare(b.Octets, a.Octets), comparerNaturel(a.Machine, b.Machine), cmp.Compare(a.Chemin, b.Chemin), cmp.Compare(a.Conteneur, b.Conteneur))
 		})
 	}
-	return grandes, petites
+	return grandes, petites, grouperSysteme(aGrouper)
 }
 
 // fichiersDuConteneur : ce conteneur a-t-il une base en fichier ?

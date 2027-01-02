@@ -91,14 +91,14 @@ func TestTachesPing(t *testing.T) {
 	}
 	// Pas de tâche détectée ici : « Signal par curl » choisi d'office.
 	_, page0, _ = b.get(c, "/tasks?ajout=1")
-	for _, attendu := range []string{"<h1>Ajouter une tâche</h1>", `class="etapes-ajout"`, `href="/tasks?quoi=detectee#ajouter"`, `value="creer"`, "autofocus", `class="options-ajout"`, `<a href="/tasks">Tâches planifiées</a>`} {
+	for _, attendu := range []string{"</span>Ajouter une tâche</h1>", `class="etapes-ajout"`, `href="/tasks?quoi=detectee#ajouter"`, `value="creer"`, "autofocus", `class="options-ajout"`, `<a href="/tasks">Tâches planifiées</a>`} {
 		if !strings.Contains(page0, attendu) {
 			t.Errorf("page d'ajout : %q absent", attendu)
 		}
 	}
 	// Refus (période inconnue) : la saisie revient remplie, avec le message.
 	_, refus, _ := b.post(c, "/tasks", url.Values{"csrf": {csrf}, "action": {"creer"}, "nom": {"Script ventes"}, "periode": {"autre"}, "minutes": {"x"}, "marge": {"1"}})
-	if !strings.Contains(refus, `value="Script ventes"`) || !strings.Contains(refus, "<h1>Ajouter une tâche</h1>") || strings.Contains(refus, `id="url-ping"`) {
+	if !strings.Contains(refus, `value="Script ventes"`) || !strings.Contains(refus, "</span>Ajouter une tâche</h1>") || strings.Contains(refus, `id="url-ping"`) {
 		t.Error("refus : la page d'ajout doit revenir remplie, sans adresse")
 	}
 	// Entrée de menu à part (retour du 20/11), plus d'onglet dans Sondes.

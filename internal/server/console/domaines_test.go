@@ -30,7 +30,7 @@ func TestPageDomaines(t *testing.T) {
 	}
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(c, "/domains")
-	for _, attendu := range []string{"<h1>Domaines</h1>", `>dans 20 j</span>`,
+	for _, attendu := range []string{"</span>Domaines</h1>", `>dans 20 j</span>`,
 		"example.org, cloud, pass", `>dans 200 j</span>`, `>inconnue</span>`,
 		"date d'expiration non publiée par le registre"} {
 		if !strings.Contains(corps, attendu) {

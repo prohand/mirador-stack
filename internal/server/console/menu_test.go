@@ -267,14 +267,14 @@ func TestOngletsSecurite(t *testing.T) {
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	for _, p := range []string{"/cybersecurity", "/blocked-flows"} {
 		_, corps, _ := b.get(c, p)
-		pageContient(t, corps, []string{"<h1>Cybersécurité</h1>", `<a href="/cybersecurity" title="Cybersécurité"`, `<a href="` + p + `" class="actif" aria-current="true">`}, []string{`data-cle="flux"`, `href="/crowdsec"`})
+		pageContient(t, corps, []string{"</span>Cybersécurité</h1>", `<a href="/cybersecurity" title="Cybersécurité"`, `<a href="` + p + `" class="actif" aria-current="true">`}, []string{`data-cle="flux"`, `href="/crowdsec"`})
 	}
 	lecture := b.connecterLecture(t)
 	code, corps, _ := b.get(lecture, "/blocked-flows")
 	if code != http.StatusOK {
 		t.Fatalf("lecture : %d", code)
 	}
-	pageContient(t, corps, []string{"<h1>Flux bloqués</h1>", `<a href="/blocked-flows" title="Flux bloqués"`, `data-cle="cyber" aria-current="page"`}, []string{`href="/cybersecurity"`, "onglets-pages"})
+	pageContient(t, corps, []string{"</span>Flux bloqués</h1>", `<a href="/blocked-flows" title="Flux bloqués"`, `data-cle="cyber" aria-current="page"`}, []string{`href="/cybersecurity"`, "onglets-pages"})
 	if code, _, _ := b.get(lecture, "/cybersecurity"); code != http.StatusForbidden {
 		t.Errorf("Points de sécurité ouverts en lecture : %d", code)
 	}

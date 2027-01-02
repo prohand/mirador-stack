@@ -3,6 +3,7 @@
 package console
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -30,6 +31,13 @@ func TestPageBasesFichier(t *testing.T) {
 	base(0, "hote2", "/srv/ventes.duckdb", "", "duckdb", "java", 5e6, 0)
 	base(0, "hote2", "/var/lib/<b>petite.db", "", "sqlite", "p", 5e4, 0)
 	base(0, "hote2", "/x.db", "", "inconnu", "p", 5e9, 0)
+	// Bases du système (SPEC § 622) : une ligne pour toutes les machines. Dans
+	// un conteneur, ou avec un journal qui déborde, elles restent en vue.
+	for _, m := range []string{"hote1", "hote2"} {
+		base(0, m, "/var/cache/fwupd/quirks.db", "", "sqlite", "fwupd", 8<<20, 0)
+	}
+	base(0, "hote1", "/var/cache/appli/vignettes.sqlite", "maison", "sqlite", "appli", 3e6, 0)
+	base(0, "hote1", "/var/cache/perdu/gros.db", "", "sqlite", "perdu", 2e6, 2e9)
 
 	b.c.noterBases(t.Context(), b.h.maintenant())
 	if !b.c.basesVues.Load() {
@@ -42,6 +50,11 @@ func TestPageBasesFichier(t *testing.T) {
 		"<strong>ventes.duckdb</strong>", "DuckDB</small>", "journal 2,8 Go", "sans sauvegarde connue",
 		"Petites bases, moins de 1 Mo (1)", "&lt;b&gt;petite.db",
 	}, []string{"ancien", "x.db</strong>", "<b>petite.db"})
+	avant, systeme, ok := strings.Cut(corps, `id="bases-systeme"`)
+	if !ok || strings.Count(corps, "<strong>quirks.db</strong>") != 1 || !strings.Contains(systeme, "<strong>quirks.db</strong>") ||
+		!strings.Contains(systeme, "Bases du système (1)") || !strings.Contains(systeme, "16,0 Mo") || !strings.Contains(avant, "<strong>vignettes.sqlite</strong>") || !strings.Contains(avant, "<strong>gros.db</strong>") {
+		t.Error("bases du système mal rangées")
+	}
 	if strings.Index(corps, "home.db") > strings.Index(corps, "ventes.duckdb") {
 		t.Error("la plus grosse doit être en premier")
 	}
@@ -56,6 +69,8 @@ func TestPageBasesFichier(t *testing.T) {
 		}
 		vues++
 		ech, err := b.c.instant(t.Context(), r.Expr, b.h.maintenant())
+		// gros.db, plus haut, a aussi un journal trop gros.
+		ech = slices.DeleteFunc(ech, func(e alertes.Echantillon) bool { return strings.HasSuffix(e.Etiquettes.Get("chemin"), "/gros.db") })
 		if err != nil || len(ech) != 1 || ech[0].Etiquettes.Get("chemin") != chemin {
 			t.Errorf("%s : %v (%v)", r.Nom, ech, err)
 		}

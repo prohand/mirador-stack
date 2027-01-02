@@ -21,20 +21,20 @@ func TestAnglaisMaintenance(t *testing.T) {
 	_, _, _ = b.post(cl, "/account/language", url.Values{"csrf": {b.csrf(cl, "/account")}, "langue": {"en"}, "retour": {"/updates"}})
 	pages := map[string]struct{ anglais, francais []string }{
 		"/updates": {
-			[]string{"<h1>Agent updates</h1>", "Fleet version", "Import from GitHub", "Public signing key", "Kept versions"},
-			[]string{"<h1>Mises à jour des agents", "Version du parc", "Clé publique de signature", "Enregistrer"}},
+			[]string{"</span>Agent updates</h1>", "Fleet version", "Import from GitHub", "Public signing key", "Kept versions"},
+			[]string{"</span>Mises à jour des agents", "Version du parc", "Clé publique de signature", "Enregistrer"}},
 		"/settings/server": {
-			[]string{"<h1>Server update</h1>", "Installed version", "Latest published version"},
-			[]string{"<h1>Mise à jour du serveur", "Version installée"}},
+			[]string{"</span>Server update</h1>", "Installed version", "Latest published version"},
+			[]string{"</span>Mise à jour du serveur", "Version installée"}},
 		"/settings/backups": {
-			[]string{"<h1>Mirador backup</h1>", "Local folder", "Schedule", "Every day", "Restore default values"},
-			[]string{"<h1>Sauvegarde", "Dossier local", "Planification", "Valeurs par défaut"}},
+			[]string{"</span>Mirador backup</h1>", "Local folder", "Schedule", "Every day", "Restore default values"},
+			[]string{"</span>Sauvegarde", "Dossier local", "Planification", "Valeurs par défaut"}},
 		"/settings/retention": {
-			[]string{"<h1>Data retention</h1>", "Durations and caps", "Raw metrics", "1 day", "Expected: not measured yet"},
-			[]string{"<h1>Conservation des données", "Durées et plafonds", "Métriques brutes", "1 jour"}},
+			[]string{"</span>Data retention</h1>", "Durations and caps", "Raw metrics", "1 day", "Expected: not measured yet"},
+			[]string{"</span>Conservation des données", "Durées et plafonds", "Métriques brutes", "1 jour"}},
 		"/settings/certificates": {
-			[]string{"<h1>Certificates</h1>", "Collector certificates", "Domains page", "DNS provider"},
-			[]string{"<h1>Certificats", "page Domaines", "Fournisseur DNS"}},
+			[]string{"</span>Certificates</h1>", "Collector certificates", "Domains page", "DNS provider"},
+			[]string{"</span>Certificats", "page Domaines", "Fournisseur DNS"}},
 	}
 	for chemin, p := range pages {
 		_, c, _ := b.get(cl, chemin)

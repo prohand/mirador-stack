@@ -37,7 +37,7 @@ func TestFicheDomaine(t *testing.T) {
 	pageContient(t, liste, []string{`href="/domains/example.org"><b>example.org</b>`, `href="/domains/example.org"><b>mail.example.org</b>`, "Bureau Deux", "v=spf1 mx ~all", "bureau d'enregistrement changé",
 		"Site qui mène à une adresse inconnue", "example.org → " + string(avecFiches("198.51.100.9")), "Sous-domaines qui mènent à un nom disparu", "sans verrou", "Relire maintenant"}, []string{"cloud.example.org → " + string(avecFiches("203.0.113.7")), "Rien à corriger"})
 	fiche := page("/domains/example.org")
-	pageContient(t, fiche, []string{"<h1>example.org</h1>", "01/01/2010", "vps1", "ce nom n'existe plus", `id="mails"`, `id="livraison"`, "mail.example.org", `name="domaine_prix"`}, []string{"example.com"})
+	pageContient(t, fiche, []string{"</span>example.org</h1>", "01/01/2010", "vps1", "ce nom n'existe plus", `id="mails"`, `id="livraison"`, "mail.example.org", `name="domaine_prix"`}, []string{"example.com"})
 	// Sous-domaine : la fiche du domaine ; inconnu : introuvable.
 	if code, _, _ := b.get(c, "/domains/mail.example.org"); code != 303 {
 		t.Errorf("sous-domaine : %d", code)

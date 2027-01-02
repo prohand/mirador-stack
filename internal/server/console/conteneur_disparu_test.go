@@ -33,7 +33,7 @@ func TestConteneurDisparu(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("code %d", code)
 	}
-	for _, x := range []string{"<h1>ancien</h1>", "est plus là</h2>", "Vu pour la dernière fois sur web1 le", `href="/containers?machine=web1"`, `href="/machines/web1"`, "container=ancien&amp;host=web1&amp;periode=30d"} {
+	for _, x := range []string{"</span>ancien</h1>", "est plus là</h2>", "Vu pour la dernière fois sur web1 le", `href="/containers?machine=web1"`, `href="/machines/web1"`, "container=ancien&amp;host=web1&amp;periode=30d"} {
 		if !strings.Contains(corps, x) {
 			t.Errorf("%q absent", x)
 		}

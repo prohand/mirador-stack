@@ -31,7 +31,7 @@ func TestReglagesEnAnglais(t *testing.T) {
 
 	pages := map[string]struct{ attendus, interdits []string }{
 		"/settings/interface": {
-			attendus:  []string{"<h1>Interface</h1>", "Time zone", "Default appearance", "Français", "English", "Europe/Paris"},
+			attendus:  []string{"</span>Interface</h1>", "Time zone", "Default appearance", "Français", "English", "Europe/Paris"},
 			interdits: []string{"Fuseau horaire", "Apparence par défaut", ">Enregistrer<", "Valeurs par défaut"},
 		},
 		"/security": {
@@ -39,7 +39,7 @@ func TestReglagesEnAnglais(t *testing.T) {
 			interdits: []string{"Sécurité de l'interface", "Verrouillage après", ">Enregistrer<"},
 		},
 		"/audit": {
-			attendus:  []string{"<h1>Audit log</h1>", "Interface settings changed", "Today · ", "Show automatic actions", "Export to CSV"},
+			attendus:  []string{"</span>Audit log</h1>", "Interface settings changed", "Today · ", "Show automatic actions", "Export to CSV"},
 			interdits: []string{"Journal d&#39;audit", "Réglages de l&#39;interface changés", "Aujourd&#39;hui", ">Filtrer<"},
 		},
 		"/settings/sites": {
@@ -47,7 +47,7 @@ func TestReglagesEnAnglais(t *testing.T) {
 			interdits: []string{"Types de machine", "Nouveau site"},
 		},
 		"/users": {
-			attendus:  []string{"<h1>Users</h1>", "active account", "New account", "Change password"},
+			attendus:  []string{"</span>Users</h1>", "active account", "New account", "Change password"},
 			interdits: []string{"Utilisateurs</h1>", "Nouveau compte", "Changer le mot de passe"},
 		},
 	}
