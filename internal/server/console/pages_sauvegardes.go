@@ -9,6 +9,7 @@ import (
 	"math"
 	"mirador-stack/internal/agent/config"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"slices"
 	"sort"
@@ -584,6 +585,8 @@ func (c *Console) stockagesSauv(ctx context.Context, q *req, det map[string]*tac
 //     la machine (le serveur Proxmox lui-même, le NAS…) ;
 //   - une VM du même nom dans une sauvegarde Proxmox VE (le nom de la VM est
 //     souvent celui de la machine : « web1 » ou « web1.exemple.lan »).
+//
+// Noms complets, et noms sans domaine sous « court:web1 » (voir estCouverte).
 func couvertes(lignes []ligneSauv, det map[string]*taches.Detectee, mots []string) map[string]bool {
 	out := map[string]bool{}
 	ajouterNom := func(n string) {
@@ -592,8 +595,8 @@ func couvertes(lignes []ligneSauv, det map[string]*taches.Detectee, mots []strin
 			return
 		}
 		out[n] = true
-		if court, _, ok := strings.Cut(n, "."); ok {
-			out[court] = true
+		if court := sansDomaine(n); court != n {
+			out["court:"+court] = true
 		}
 	}
 	for _, l := range lignes {
@@ -673,14 +676,28 @@ func manuellesVue(cv reglageCouverture, sites map[string]string, t time.Time) []
 	return out
 }
 
-// estCouverte : la machine (ou son nom court) est-elle dans cv ?
+// estCouverte : même nom, ou l'un des deux écrit sans son domaine (« web1 » et
+// « web1.exemple.lan »). Deux domaines différents (« srv.paris » et
+// « srv.lyon ») ou deux adresses IP sont deux machines : avant (revue du
+// 02/01), la sauvegarde de l'une cachait l'absence de sauvegarde de l'autre.
 func estCouverte(cv map[string]bool, nom string) bool {
 	n := strings.ToLower(nom)
 	if cv[n] {
 		return true
 	}
-	court, _, _ := strings.Cut(n, ".")
-	return cv[court]
+	if court := sansDomaine(n); court != n {
+		return cv[court]
+	}
+	return cv["court:"+n]
+}
+
+// sansDomaine : « web1.exemple.lan » → « web1 » ; une adresse IP reste entière.
+func sansDomaine(nom string) string {
+	if _, err := netip.ParseAddr(nom); err == nil {
+		return nom
+	}
+	court, _, _ := strings.Cut(nom, ".")
+	return court
 }
 
 // donneesVueSauvegardes : tout le contenu de la page.
