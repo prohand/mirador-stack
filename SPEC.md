@@ -2445,4 +2445,4 @@ Demandes du 02/01, capture à l'appui : « Que pourrait-on améliorer ici ? » p
 
 **Écarté** : demander à l'API de PBS la taille après déduplication : il faudrait un jeton.
 
-**Tests** : `TestTailleEnvoyee`, `TestCouvertePar`, `TestInviteSupprime`, `TestPageSauvegardes626`, `TestFriseRaisonOrange`, `TestTriAvecLigneDeDetail`. Journaux vzdump d'exemple écrits d'après la forme de Proxmox VE 8 et 9 ; **à confirmer sur de vraies machines**.
+**Tests** : `TestTailleEnvoyee`, `TestCouvertePar`, `TestInviteSupprime`, `TestPageSauvegardes626`, `TestFriseRaisonOrange`, `TestTriAvecLigneDeDetail`. Sauvegardes vers un PBS : lignes relevées par l'utilisateur sur un vrai nœud le 02/01, lues correctement et ajoutées à `TestTailleEnvoyee`. Vers un dossier : journaux d'exemple seulement.
