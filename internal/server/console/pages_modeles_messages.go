@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"maps"
 	"net/url"
 	"regexp"
 	"time"
@@ -54,23 +55,34 @@ func htmlTelegramSur(s string) (template.HTML, bool) {
 
 // apercus : le message d'exemple du type, tel que chaque canal l'enverrait,
 // dans la langue des messages (SPEC § 159).
-func apercusMsg(typ string, md *notif.Modele, canal, lien string, loc *time.Location, l i18n.Langue) []apercuModeleMsg {
+//
+// enregistres : les modèles en place ; md, s'il est donné, y remplace celui du
+// canal choisi. Un canal sans modèle à lui montre donc le modèle général,
+// comme à l'envoi (revue du 02/01).
+func apercusMsg(typ string, enregistres map[string]notif.Modele, md *notif.Modele, canal, lien string, loc *time.Location, l i18n.Langue) []apercuModeleMsg {
 	m := notif.MessageExempleL(l, typ, time.Now())
 	if lien == "" {
 		lien = "https://mirador.exemple.fr"
+	}
+	modeles := maps.Clone(enregistres)
+	if md != nil {
+		if modeles == nil {
+			modeles = map[string]notif.Modele{}
+		}
+		cleM := typ
+		if canal != "" {
+			cleM = notif.CleModele(typ, canal)
+		}
+		modeles[cleM] = *md
 	}
 	var out []apercuModeleMsg
 	for _, c := range []struct{ cle, nom string }{
 		{notif.NomTelegram, "Telegram"}, {notif.NomNtfy, "ntfy / téléphone"}, {notif.NomEmail, "Mail"},
 		{notif.NomOlvid, "Olvid"}, {notif.NomWebhook, "Webhook (Discord, Slack…)"},
 	} {
-		o := notif.Mise{Fuseau: loc, Lien: lien, Canal: c.cle, Langue: l}
-		if md != nil {
-			cleM := typ
-			if canal != "" {
-				cleM = notif.CleModele(typ, canal)
-			}
-			o.Modeles = map[string]notif.Modele{cleM: *md}
+		o := notif.Mise{Fuseau: loc, Lien: lien, Canal: c.cle, Langue: l, Modeles: modeles}
+		if c.cle == notif.NomNtfy && canal == notif.NomApplication {
+			o.Canal = canal // « ntfy / téléphone » : un seul aperçu pour les deux
 		}
 		a := apercuModeleMsg{Cle: c.cle, Nom: c.nom}
 		switch c.cle {
@@ -132,11 +144,7 @@ func (c *Console) donneesModelesMsg(q *req, typ, canal string) (donneesModelesMs
 	if loc == nil {
 		loc = time.UTC
 	}
-	if ok {
-		d.Apercus = apercusMsg(d.Type, &md, d.Canal, r.Lien, loc, i18n.Lire(r.Langue))
-	} else {
-		d.Apercus = apercusMsg(d.Type, nil, "", r.Lien, loc, i18n.Lire(r.Langue))
-	}
+	d.Apercus = apercusMsg(d.Type, r.Modeles, nil, d.Canal, r.Lien, loc, i18n.Lire(r.Langue))
 	cn := r.Canaux
 	for _, x := range d.Canaux {
 		actif := map[string]bool{notif.NomTelegram: cn.Telegram != nil && cn.Telegram.Actif, notif.NomNtfy: cn.Ntfy != nil && cn.Ntfy.Actif,
@@ -180,7 +188,7 @@ func (c *Console) postModelesMsg(q *req) {
 		if loc == nil {
 			loc = time.UTC
 		}
-		d.Apercus = apercusMsg(d.Type, &saisi, d.Canal, r.Lien, loc, i18n.Lire(r.Langue))
+		d.Apercus = apercusMsg(d.Type, r.Modeles, &saisi, d.Canal, r.Lien, loc, i18n.Lire(r.Langue))
 		c.rendre(q, "modeles_notif", "Modèles des messages", "reglages", d)
 		return
 	case "defaut":
