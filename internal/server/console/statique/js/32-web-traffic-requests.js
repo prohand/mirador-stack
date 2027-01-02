@@ -19,6 +19,16 @@
 // Tout ce qui vient des journaux est posé avec textContent : rien n'est lu
 // comme du HTML.
 (function () {
+  // Avant tout le reste : la vue « Erreurs 5xx (24 h) », sans flux en direct,
+  // a la même barre (SPEC § 621).
+  var etroit = window.matchMedia ? window.matchMedia("(max-width: 700px)") : null;
+  function plier() {
+    var pl = document.querySelector("[data-rq-plier]");
+    if (pl && etroit) { pl.open = !etroit.matches; }
+  }
+  plier();
+  if (etroit && etroit.addEventListener) { etroit.addEventListener("change", plier); }
+
   var bloc = document.querySelector("[data-rq]");
   if (!bloc) { return; }
   var url = bloc.getAttribute("data-rq");
@@ -356,14 +366,6 @@
     appliquer(fo.getAttribute("action") + (q ? "?" + q : ""));
   });
   // Téléphone : barre des filtres repliée ; ordinateur : toujours ouverte.
-  var etroit = window.matchMedia ? window.matchMedia("(max-width: 700px)") : null;
-  function plier() {
-    var pl = bloc.querySelector("[data-rq-plier]");
-    if (pl && etroit) { pl.open = !etroit.matches; }
-  }
-  plier();
-  if (etroit && etroit.addEventListener) { etroit.addEventListener("change", plier); }
-
   // Requêtes par seconde qui passent le filtre (10 dernières secondes).
   function compter(p) {
     secondes.push([p.vues || 0, p.n || 0, !!p.approx]);

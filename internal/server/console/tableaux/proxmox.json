@@ -707,12 +707,12 @@
       {
        "id": "A",
        "expr": "smartctl_device_attribute{instance=~\"$node\", attribute_name=\"Reallocated_Sector_Ct\", attribute_value_type=\"raw\"}",
-       "legende": "{{device}} — réalloués"
+       "legende": "{{instance}} / {{device}} — réalloués"
       },
       {
        "id": "B",
        "expr": "smartctl_device_attribute{instance=~\"$node\", attribute_name=\"Current_Pending_Sector\", attribute_value_type=\"raw\"}",
-       "legende": "{{device}} — en attente"
+       "legende": "{{instance}} / {{device}} — en attente"
       }
      ]
     }

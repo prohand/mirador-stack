@@ -29,8 +29,8 @@
           "unite": "bytes",
           "largeur": 6,
           "requetes": [
-            {"id": "A", "expr": "node_docker_container_memory_bytes{instance=~\"$instance\", name=~\"$name\"}", "legende": "utilisée"},
-            {"id": "B", "expr": "node_docker_container_memory_limit_bytes{instance=~\"$instance\", name=~\"$name\"}", "legende": "limite"}
+            {"id": "A", "expr": "node_docker_container_memory_bytes{instance=~\"$instance\", name=~\"$name\"}", "legende": "{{name}}"},
+            {"id": "B", "expr": "node_docker_container_memory_limit_bytes{instance=~\"$instance\", name=~\"$name\"}", "legende": "{{name}} (limite)"}
           ]
         }
       ]
@@ -65,7 +65,7 @@
           "description": "Redémarrages automatiques par heure (plantage, mémoire épuisée)",
           "unite": "short",
           "largeur": 6,
-          "requetes": [{"id": "A", "expr": "increase(node_docker_container_restart_count{instance=~\"$instance\", name=~\"$name\"}[1h])", "legende": "redémarrages / h"}]
+          "requetes": [{"id": "A", "expr": "increase(node_docker_container_restart_count{instance=~\"$instance\", name=~\"$name\"}[1h])", "legende": "{{name}}"}]
         },
         {
           "type": "courbe",

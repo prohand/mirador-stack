@@ -660,7 +660,7 @@
             {
               "id": "A",
               "expr": "node_hwmon_temp_celsius{instance=~\"$instance\"}",
-              "legende": "{{chip}} {{sensor}}"
+              "legende": "{{instance}} {{chip}} {{sensor}}"
             }
           ],
           "seuil_modele": {
@@ -677,7 +677,7 @@
             {
               "id": "A",
               "expr": "smartctl_device_temperature{instance=~\"$instance\", temperature_type=\"current\"}",
-              "legende": "{{device}}"
+              "legende": "{{instance}} {{device}}"
             }
           ],
           "seuil_modele": {
@@ -694,7 +694,7 @@
             {
               "id": "A",
               "expr": "node_thermal_zone_temp{instance=~\"$instance\"}",
-              "legende": "{{type}}"
+              "legende": "{{instance}} {{type}}"
             }
           ]
         }
