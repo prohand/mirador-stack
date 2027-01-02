@@ -728,10 +728,15 @@ func (c *Console) rendreTaches(q *req, d donneesTaches) {
 		d.DuSysteme = filtrerEchecs(d.DuSysteme)
 	}
 	d.Groupes, d.CoupeeSuivies = couperGroupesTaches(q, d.Groupes)
+	d.couperDetectees(q)
+	c.rendre(q, "taches", "Tâches planifiées", "taches", d)
+}
+
+// couperDetectees : tâches détectées envoyées par la page (SPEC § 625).
+func (d *donneesTaches) couperDetectees(q *req) {
 	enEchec := func(x tacheDetectee) bool { return x.Code != 0 }
 	d.MontreesDetectees, d.CoupeeDetectees = couperListe(q, d.Detectees, enEchec)
 	d.MontreesSysteme, d.CoupeeSysteme = couperListe(q, d.DuSysteme, enEchec)
-	c.rendre(q, "taches", "Tâches planifiées", "taches", d)
 }
 
 // chercherDetectees : tâches détectées dont le nom ou la machine contient qmin.

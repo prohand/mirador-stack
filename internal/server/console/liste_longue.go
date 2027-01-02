@@ -2,7 +2,7 @@
 
 package console
 
-import "net/url"
+import "net/http"
 
 // Listes très longues (SPEC § 625) : avec 4 000 tâches ou 3 000 conteneurs, la
 // page pesait jusqu'à 13,7 Mo, et elle est relue à chaque changement. Au-delà
@@ -28,15 +28,15 @@ type listeCoupee struct {
 // seraient cachées par le filtre choisi) ; le script doit quand même le savoir.
 func (l listeCoupee) Cachee() bool { return l.Montrees == l.Total }
 
-// toutAfficher : liste entière demandée.
-func toutAfficher(q *req) bool { return q.r.URL.Query().Get("tout") == "1" }
+// toutAfficher : liste entière demandée, ou page rendue par un envoi de
+// formulaire (le script ne saurait pas la redemander).
+func toutAfficher(q *req) bool {
+	return q.r.Method != http.MethodGet || q.r.URL.Query().Get("tout") == "1"
+}
 
 // lienTout : la page, filtres gardés, avec la liste entière.
 func lienTout(q *req) string {
-	v := url.Values{}
-	if q.r.Method == "GET" {
-		v = q.r.URL.Query()
-	}
+	v := q.r.URL.Query()
 	v.Set("tout", "1")
 	return q.r.URL.Path + "?" + v.Encode()
 }

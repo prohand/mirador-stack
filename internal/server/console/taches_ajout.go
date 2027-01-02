@@ -36,5 +36,6 @@ func (c *Console) pageAjoutTache(q *req, quoi string, saisie *taches.Tache, nouv
 	default:
 		d.Quoi = "curl"
 	}
+	d.couperDetectees(q)
 	c.rendre(q, "taches-ajouter", "Ajouter une tâche", "taches", d)
 }

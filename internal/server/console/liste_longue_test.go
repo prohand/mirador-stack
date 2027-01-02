@@ -74,6 +74,8 @@ func TestListesLonguesCoupees(t *testing.T) {
 		{"/tasks", "<strong>vue", listeMontrees, []string{"vue349.timer", "350 tâches détectées", "/tasks?tout=1"}, []string{"vue300.timer"}},
 		{"/tasks?tout=1", "<strong>suivie", nb, nil, []string{coupee}},
 		{"/tasks?tout=1", "<strong>vue", nb, nil, nil},
+		{"/tasks?ajout=1", "<strong>vue", listeMontrees, []string{"vue349.timer", "ajout=1&amp;tout=1"}, []string{"vue300.timer"}},
+		{"/tasks?ajout=1&tout=1", "<strong>vue", nb, nil, []string{coupee}},
 		// Recherche : toute la liste, même ce qui n'était pas montré.
 		{"/tasks?q=300", "<strong>suivie", 1, []string{"suivie300.timer", "vue300.timer"}, []string{coupee}},
 		{"/tasks?filtre=probleme", "<strong>suivie", 1, []string{"suivie349.timer"}, []string{coupee}},
