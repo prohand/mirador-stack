@@ -78,6 +78,7 @@
   "Toutes les sources de la machine (journal, Docker, syslog), sans les filtres de la recherche ; %d lignes avant, %d après.": "All sources of the machine (journal, Docker, syslog), without the search filters; %d lines before, %d after.",
   "Trier :": "Sort:",
   "trop de pages de logs en direct": "too many live log pages",
+  "texte cherché : au moins un mot, ou des signes entre guillemets": "search text: at least one word, or symbols between quotes",
   "Unité / conteneur": "Unit / container",
   "Voir autour (20 avant, 20 après)": "See around (20 before, 20 after)",
   "Voir les lignes dans les logs": "See the lines in the logs",

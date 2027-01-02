@@ -59,6 +59,18 @@ func requeteAlerte(brut string) (string, filtresLogs, error) {
 	return v.Encode(), f, err
 }
 
+// requeteNouvelleAlerte : pour une alerte créée ou changée, refuse aussi un
+// texte sans aucun mot (« --- », « !!! ») : la recherche l'ignore, et l'alerte
+// portait sur toutes les lignes (revue du 02/01). Une alerte déjà enregistrée
+// ainsi continue (requeteAlerte).
+func requeteNouvelleAlerte(brut string) (string, filtresLogs, error) {
+	s, f, err := requeteAlerte(brut)
+	if err == nil && f.Mots != "" && len(motsDe(f.Mots)) == 0 {
+		err = errors.New("texte cherché : au moins un mot, ou des signes entre guillemets")
+	}
+	return s, f, err
+}
+
 // enClair : les filtres d'une recherche, pour l'affichage.
 func (f filtresLogs) enClair() (out []string) {
 	if f.Recherche != "" {
@@ -147,7 +159,10 @@ func (c *Console) pageAlertesLogs(q *req) {
 		}
 	}
 	if brut := v.Get("requete"); brut != "" {
-		req, f, err := requeteAlerte(brut)
+		req, f, err := requeteNouvelleAlerte(brut)
+		if d.Modif != nil && req == d.Modif.Requete {
+			err = nil // celle déjà enregistrée
+		}
 		if err != nil {
 			c.retour(q, "/logs/alerts", err, "")
 			return
@@ -166,9 +181,9 @@ func (c *Console) postAlertesLogs(q *req) {
 	vers, ok, changee := "/logs/alerts", "", int64(0)
 	action := f.texte("action")
 	nom, err := func() (string, error) {
-		var nom string
+		var nom, enPlace string
 		if action != "ajouter" {
-			if err := c.db.QueryRowContext(ctx, `SELECT nom FROM alertes_logs WHERE id = ?`, id).Scan(&nom); err != nil {
+			if err := c.db.QueryRowContext(ctx, `SELECT nom, requete FROM alertes_logs WHERE id = ?`, id).Scan(&nom, &enPlace); err != nil {
 				return "", errors.New("alerte inconnue")
 			}
 		}
@@ -177,7 +192,10 @@ func (c *Console) postAlertesLogs(q *req) {
 			var errs []error
 			seuil, minutes, gravite := f.entier("seuil", &errs), f.entier("minutes", &errs), f.texte("gravite")
 			nom = f.texte("nom")
-			req, _, err := requeteAlerte(f.texte("requete"))
+			req, _, err := requeteNouvelleAlerte(f.texte("requete"))
+			if req != "" && req == enPlace {
+				err = nil // recherche pas changée : le reste peut l'être
+			}
 			vers = "/logs/alerts?" + url.Values{"requete": {req}}.Encode()
 			if action == "modifier" {
 				vers += "&modifier=" + strconv.FormatInt(id, 10)

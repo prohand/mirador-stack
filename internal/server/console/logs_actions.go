@@ -412,9 +412,11 @@ const (
 	nomRechercheMax = 60
 )
 
-// paramsRecherche : paramètres gardés dans une recherche enregistrée.
+// paramsRecherche : paramètres gardés dans une recherche enregistrée. « mots »
+// et « contient » : anciennes adresses, encore lues par la page (revue du
+// 02/01 : sans elles, l'alerte portait sur toutes les lignes).
 var paramsRecherche = map[string]bool{"host": true, "job": true, "level": true, "unit": true, "container": true, "site": true,
-	"env": true, "groupe": true, "sans": true, "exclure": true, "q": true, "periode": true, "replier": true, "limite": true, "vue": true, "tri": true}
+	"env": true, "groupe": true, "sans": true, "exclure": true, "q": true, "mots": true, "contient": true, "periode": true, "replier": true, "limite": true, "vue": true, "tri": true}
 
 // nettoyerRequete : seulement les paramètres connus, revérifiés.
 func nettoyerRequete(brut string) (string, error) {
