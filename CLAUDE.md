@@ -68,6 +68,7 @@
 - Erreur montrée dans une page : `{{t .Erreur}}`, jamais `{{.Erreur}}` ; `TestErreursPasseesParLaTraduction` le vérifie (SPEC § 583).
 - Formulaire qui remplace une fiche existante : `data-garde` sur `<form>` (modification à deux). Création ou action : le compter dans `sansGarde`,
   `TestFormulairesGardes` le vérifie (SPEC § 572).
+- Touche Entrée : le premier bouton d'envoi d'un formulaire à champs est celui qui enregistre ; sinon `{{template "entree-enregistre"}}` juste après `csrf` (`TestEntreeEnregistre`, SPEC § 615).
 - Page réunie sous une entrée du menu (Cybersécurité, Logs) : `menuParents` et `onglets-securite` / `onglets-logs`. Service qu'on allume et règle
   (Messagerie, Tunnels, CrowdSec) : interrupteur dans sa page de réglage (`interrupteur-service`), jamais dans Fonctions ni dans la liste (SPEC § 584).
 - Chiffres en haut de page : bandeau commun (`kpis` ou `resume-alertes`), voyant par `kpi-ok` / `kpi-attention` / `kpi-erreur`, pastilles au téléphone. Deuxième rangée
