@@ -253,13 +253,13 @@ func Restaurer(r io.Reader, cle []byte, dossier string, maxTotal int64) (*Manife
 		return nil, err
 	}
 	defer os.RemoveAll(travail)
-	verrou, libre, err := verrouiller(travail)
-	if err != nil {
-		return nil, err
-	}
-	defer verrou.Close()
-	if !libre {
-		return nil, errors.New("une autre restauration est en cours dans ce dossier")
+	// Verrou refusé par le disque (certains partages réseau) : la
+	// restauration continue quand même, sans lui.
+	if verrou, libre, err := verrouiller(travail); err == nil {
+		defer verrou.Close()
+		if !libre {
+			return nil, errors.New("une autre restauration est en cours dans ce dossier")
+		}
 	}
 	man, err := lireArchive(r, cle, travail, maxTotal)
 	if err != nil {
@@ -311,7 +311,7 @@ func retirerRestaurationsCoupees(dossier string) error {
 		}
 		verrou, libre, err := verrouiller(d)
 		if err != nil {
-			return err
+			continue // pas de verrou sur ce disque : dans le doute, on n'y touche pas
 		}
 		if libre {
 			err = os.RemoveAll(d)

@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -121,9 +120,9 @@ func lireJSONReglage(ctx context.Context, db *sql.DB, cle string, v any) (bool, 
 	if err != nil {
 		return false, err
 	}
-	dec := json.NewDecoder(strings.NewReader(s))
-	dec.DisallowUnknownFields()
-	return true, dec.Decode(v)
+	// Champ inconnu (retour à une version plus ancienne) : ignoré. Refusé, il
+	// rendait tout le réglage illisible, donc remis aux valeurs par défaut.
+	return true, json.Unmarshal([]byte(s), v)
 }
 
 // LireConservation : réglage en base, ou défauts. Avec une erreur, les
@@ -131,15 +130,7 @@ func lireJSONReglage(ctx context.Context, db *sql.DB, cle string, v any) (bool, 
 func LireConservation(ctx context.Context, db *sql.DB) (Conservation, error) {
 	c := ConservationDefaut()
 	c.Audit, c.Historique = 0, 0
-	var s string
-	err := db.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, cleConservation).Scan(&s)
-	switch {
-	case errors.Is(err, sql.ErrNoRows):
-		err = nil // jamais réglé : défauts
-	case err == nil:
-		// Champ inconnu (version plus récente, puis retour arrière) : ignoré.
-		err = json.Unmarshal([]byte(s), &c)
-	}
+	_, err := lireJSONReglage(ctx, db, cleConservation, &c)
 	c.completer()
 	if err != nil {
 		return ConservationDefaut(), err

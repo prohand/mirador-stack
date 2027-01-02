@@ -2734,8 +2734,8 @@ ingestion address). You don't have to open anything on the interface.
 
 If Mirador doesn't answer, the script makes five attempts in about two minutes, then the `mirador-blocage` service
 reports a failure. The previous list stays in place. The same goes when a proxy answers instead of Mirador: sign-in
-page, redirect or empty reply. A script installed before 2 January 2027 still takes an empty reply for an empty list:
-reinstall it if a proxy can answer that way.
+page, redirect or empty reply. A script from Mirador 0.64.0 or older still takes an empty reply for an empty list: reinstall
+it if a proxy can answer that way.
 
 “Who reads the list” gives the last read and the number of packets blocked by each VPS. An alert goes out when a
 usual reader stops reading. “old script” tells you to update it on that VPS.
