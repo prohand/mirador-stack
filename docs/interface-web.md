@@ -796,3 +796,7 @@ Avec l'option « Groupe requis », seuls les membres de ce groupe du fournisseur
 
 La 2FA de Mirador est toujours demandée aux administrateurs, pour les actions sensibles. Aux comptes « lecture », elle
 n'est demandée que si vous cochez l'option. Sinon, activez la double authentification chez le fournisseur.
+
+Les sessions déjà ouvertes par la connexion unique sont fermées quand vous la coupez ou que vous changez de
+fournisseur, de client ou de groupe requis. Cocher l'option de la 2FA ferme celles ouvertes sans code. Votre propre
+session reste ouverte.

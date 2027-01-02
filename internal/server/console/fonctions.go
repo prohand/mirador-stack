@@ -354,7 +354,7 @@ func (c *Console) basculerPages(q *req, f champs) (l []reglageChange, err error)
 		}
 	}
 	if sso {
-		x, err := c.changerOIDC(ctx, q, avant, apres)
+		x, err := c.changerOIDC(ctx, q, avant, apres, nil)
 		if err != nil {
 			return nil, err
 		}

@@ -39,6 +39,7 @@
     <label>{{t "Groupe des administrateurs"}} <input name="groupe_admin" value="{{$r.GroupeAdmin}}" maxlength="128" spellcheck="false"></label>
   </div>
   <small class="aide">{{t "Groupe requis : seuls ses membres se connectent. Groupe des administrateurs : un compte créé à la connexion devient admin (rôle choisi à la création seulement)."}}</small>
+  <small class="aide">{{t "Couper la connexion unique, changer de fournisseur, de client ou de groupe requis ferme les sessions ouvertes par elle. Demander la 2FA à tous ferme celles ouvertes sans code. La vôtre reste ouverte."}}</small>
   {{template "code2fa-toujours"}}
   <button>{{t "Enregistrer"}}</button>
 </form>
