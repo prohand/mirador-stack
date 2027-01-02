@@ -507,6 +507,7 @@
   "liste d'adresses : 4 Ko au plus": "address list: 4 kB at most",
   "liste d'adresses illisible : %v": "unreadable address list: %v",
   "liste enregistrée": "list saved",
+  "liste enregistrée ; des réglages visent encore « %s » (maintenances, dépendances, réglages d'agent ou modèles) : les retirer s'ils ne servent plus": "list saved; some settings still target \"%s\" (maintenance windows, dependencies, agent settings or templates): remove them if no longer needed",
   "liste inconnue": "unknown list",
   "Listes": "Lists",
   "Listes des sites, types et groupes changées": "Site, type and group lists changed",

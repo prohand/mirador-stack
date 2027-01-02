@@ -250,6 +250,11 @@ func (c *Console) postSites(q *req) {
 				}
 			}
 			*cible = slices.Delete(*cible, i, i+1)
+			// Ce qui vise encore ce nom est gardé (choix de l'utilisateur), mais
+			// dit : un groupe recréé au même nom le retrouverait.
+			if im := c.impact(ctx, liste, v); im.Maintenances+im.Dependances+im.Modeles > 0 || im.Config {
+				message = fmt.Sprintf("liste enregistrée ; des réglages visent encore « %s » (maintenances, dépendances, réglages d'agent ou modèles) : les retirer s'ils ne servent plus", v)
+			}
 		case "renommer":
 			nouveau := strings.TrimSpace(f.texte("nouveau"))
 			// Même mot à une majuscule près : c'est le nom existant (SPEC § 570).
