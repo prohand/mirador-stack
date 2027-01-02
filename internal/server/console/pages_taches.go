@@ -317,6 +317,11 @@ type donneesTaches struct {
 	// « en problème seulement ».
 	Groupes  []groupeTaches
 	Probleme bool
+	// Coupee… : listes trop longues pour être envoyées entières (SPEC § 625).
+	CoupeeSuivies, CoupeeDetectees, CoupeeSysteme listeCoupee
+	// Montrees… : lignes envoyées ; Detectees et DuSysteme restent entières
+	// pour les comptes.
+	MontreesDetectees, MontreesSysteme []tacheDetectee
 	// Q : recherche par nom de tâche ou de machine (grand parc, SPEC § 141).
 	Q string
 	// NbSauvegardes, NbSauvProbleme : sauvegardes suivies, montrées dans
@@ -722,6 +727,10 @@ func (c *Console) rendreTaches(q *req, d donneesTaches) {
 		d.Detectees = filtrerEchecs(d.Detectees)
 		d.DuSysteme = filtrerEchecs(d.DuSysteme)
 	}
+	d.Groupes, d.CoupeeSuivies = couperGroupesTaches(q, d.Groupes)
+	enEchec := func(x tacheDetectee) bool { return x.Code != 0 }
+	d.MontreesDetectees, d.CoupeeDetectees = couperListe(q, d.Detectees, enEchec)
+	d.MontreesSysteme, d.CoupeeSysteme = couperListe(q, d.DuSysteme, enEchec)
 	c.rendre(q, "taches", "Tâches planifiées", "taches", d)
 }
 

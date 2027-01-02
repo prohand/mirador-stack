@@ -356,6 +356,10 @@ Tous les conteneurs du parc sont là, ceux qui ont un problème en premier ; le 
 mémoire se mettent à jour chaque seconde tant que la page est ouverte. Vous filtrez par machine et par état, et le
 bouton « Logs » ouvre ceux du conteneur. La colonne « Depuis » et la liste des paquets demandent un agent à jour.
 
+Dans un grand parc (plus de 300 conteneurs, tâches ou éléments de la page Disponibilité), la page s'ouvre avec les 200
+premières lignes et toutes celles à regarder ; « Tout afficher » donne la liste entière. Les comptes, la recherche, le
+tri, les filtres et l'impression portent toujours sur toute la liste.
+
 L'onglet **Place à récupérer** montre les images et les volumes Docker sans conteneur et le cache de construction,
 avec les commandes à copier. [Aide](aide.md#place-docker)
 
