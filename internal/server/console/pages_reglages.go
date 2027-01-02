@@ -666,7 +666,11 @@ func (c *Console) postConservation(q *req) {
 	n := Conservation{Brut: f.duree("brut", &errs), Agrege: f.duree("agrege", &errs), Logs: f.duree("logs", &errs),
 		MaxBrut: plafond("max_brut"), MaxAgrege: plafond("max_agrege"), MaxLogs: plafond("max_logs")}
 	// Audit et historique : champ absent (ancien formulaire, script) = inchangé.
-	actuel, _ := LireConservation(ctx, c.db)
+	actuel, err := LireConservation(ctx, c.db)
+	if err != nil { // rien n'est enregistré à partir de valeurs par défaut (SPEC § 612)
+		c.retour(q, "/settings/retention", err, "")
+		return
+	}
 	n.Audit, n.Historique = actuel.Audit, actuel.Historique
 	if f.texte("audit") != "" {
 		n.Audit = f.duree("audit", &errs)
@@ -687,17 +691,16 @@ func (c *Console) postConservation(q *req) {
 			errs = append(errs, err)
 		}
 	}
-	err := errors.Join(append(errs, n.Valider())...)
+	err = errors.Join(append(errs, n.Valider())...)
 	seulementMails := false // le reste n'a pas bougé : une réduction en attente le reste
 	if err == nil {
-		avant, _ := LireConservation(ctx, c.db)
-		seulementMails = len(mails) > 0 && n == avant
-		if reduit := avant.reduit(n); reduit || moinsDeMails {
+		seulementMails = len(mails) > 0 && n == actuel
+		if reduit := actuel.reduit(n); reduit || moinsDeMails {
 			// Garde-fou du brief : confirmation + 2FA avant toute réduction.
 			if !f.coche("confirmer") {
 				quoi := q.T("messages")
 				if reduit {
-					quoi = texteChangements(q.l, avant, n)
+					quoi = texteChangements(q.l, actuel, n)
 				}
 				err = fmt.Errorf("cette modification supprimera des données (%s) : cocher la confirmation", quoi)
 			} else {

@@ -373,7 +373,9 @@ acl_trafic_web() {
 retirer_acl_trafic_web() {
   local d p
   command -v setfacl >/dev/null 2>&1 || return 0
-  { printf '%s\n' "${DOSSIERS_WEB_HABITUELS[@]}"; [ -r "$LISTE_TRAFIC_WEB" ] && cat -- "$LISTE_TRAFIC_WEB"; } | sort -u |
+  # « if » et pas « && » : sans liste, le « && » rendait 1 et, avec pipefail,
+  # la désinstallation s'arrêtait là, sans rien dire (SPEC § 612).
+  { printf '%s\n' "${DOSSIERS_WEB_HABITUELS[@]}"; if [ -r "$LISTE_TRAFIC_WEB" ]; then cat -- "$LISTE_TRAFIC_WEB"; fi; } | sort -u |
   while IFS= read -r d; do
     [ -n "$d" ] && [ -d "$d" ] && [ ! -L "$d" ] || continue
     setfacl -R -P -x "u:$UTILISATEUR" -- "$d" 2>/dev/null || true

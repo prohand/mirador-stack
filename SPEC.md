@@ -2104,3 +2104,13 @@ Constat : les huit thèmes sont dans Mon compte, mais rien n'y menait. Le menu s
 - **Réglages › Interface** : lien « Choisir mon thème » à côté de l'apparence par défaut.
 
 **Choix** : un lien vers le bloc existant plutôt que les huit thèmes dans le menu, qui serait trop long au téléphone. **Menaces** : aucune, liens vers une page déjà ouverte à chaque compte. **Coût** : un lien par page, la recherche reste dans le navigateur. **Tests** : `TestThemesFacilesATrouver`, et essai au navigateur.
+
+## 612. Revue de bugs du 02/01 : historique effacé et désinstallation (demande du 02/01) **[À valider]**
+
+Revue de tout Mirador : 75 bugs, dont 3 graves. Les 3 graves sont ici, les autres au § 613.
+
+- **Mesures effacées au redémarrage** : le serveur ouvrait ses bases avec 7 et 30 jours, donc effaçait le reste, avant de lire le réglage de conservation. Le réglage est maintenant lu avant l'ouverture.
+- **Logs effacés si le réglage est illisible** (arrêt au mauvais moment) : les durées par défaut ne s'appliquent plus dans ce cas. Rien ne change, et le réglage est relu au tour suivant. La purge du jour et le formulaire font de même.
+- **Désinstallation de l'agent sous Linux** : elle s'arrêtait sans message si `acl` était présent et que `--trafic-web` n'avait jamais servi.
+
+**Choix** : réglage illisible au démarrage, les durées les plus longues et sans plafond : perdre de la place se répare, perdre l'historique non. Un champ inconnu dans ce réglage (retour à une version plus ancienne) est ignoré. **Limites** : ce qui a déjà été effacé ne revient pas. **Menaces** : aucune nouvelle entrée. **Coût** : une lecture en base au démarrage. **Tests** : `TestRedemarrageGardeHistorique`, `TestConservationIllisibleNEffaceRien`, `TestDesinstallerSansTraficWeb`, qui échouent sans la correction.

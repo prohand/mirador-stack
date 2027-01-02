@@ -507,3 +507,30 @@ func TestChoixDejaEnPlace(t *testing.T) {
 		}
 	}
 }
+
+// Désinstallation sur une machine où --trafic-web n'a jamais servi : pas de
+// liste de dossiers, le script continue quand même (SPEC § 612 ; avant, il
+// s'arrêtait là, sans message, et l'agent restait installé).
+func TestDesinstallerSansTraficWeb(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash absent")
+	}
+	d := t.TempDir()
+	liste := filepath.Join(d, "liste")
+	script := "set -euo pipefail\nUTILISATEUR=essai\nLISTE_TRAFIC_WEB='" + liste + "'\nDOSSIERS_WEB_HABITUELS=('" + d + "/absent')\n" +
+		"setfacl() { echo \"setfacl $*\"; }\n" + fonctionScript(t, "retirer_acl_trafic_web") + "\nretirer_acl_trafic_web\necho SUITE\n"
+	for _, avec := range []bool{false, true} {
+		if avec { // avec une liste : ses dossiers sont toujours traités
+			if err := os.WriteFile(liste, []byte(d+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		sortie, err := exec.Command("bash", "-c", script).CombinedOutput()
+		if err != nil || !strings.HasSuffix(string(sortie), "SUITE\n") {
+			t.Errorf("liste présente %v : désinstallation arrêtée en route : %v %q", avec, err, sortie)
+		}
+		if avec && !strings.Contains(string(sortie), "setfacl -R -P -x u:essai -- "+d) {
+			t.Errorf("dossier noté oublié : %q", sortie)
+		}
+	}
+}
