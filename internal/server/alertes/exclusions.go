@@ -59,7 +59,7 @@ var (
 )
 
 // LireInvitesExclus : liste en base (vide si aucune).
-func LireInvitesExclus(ctx context.Context, db *sql.DB) ([]InviteExclu, error) {
+func LireInvitesExclus(ctx context.Context, db ligneLisible) ([]InviteExclu, error) {
 	var v string
 	err := db.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, cleInvitesExclus).Scan(&v)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -75,6 +75,11 @@ func LireInvitesExclus(ctx context.Context, db *sql.DB) ([]InviteExclu, error) {
 	return l, nil
 }
 
+// ligneLisible : base ou transaction.
+type ligneLisible interface {
+	QueryRowContext(ctx context.Context, requete string, args ...any) *sql.Row
+}
+
 // ExclureInvite ajoute (ou met à jour) un invité exclu ; audit.
 func ExclureInvite(ctx context.Context, db *sql.DB, e InviteExclu, t time.Time) error {
 	if !reNomMachine.MatchString(e.Machine) || !reIDInvite.MatchString(e.ID) {
@@ -82,7 +87,14 @@ func ExclureInvite(ctx context.Context, db *sql.DB, e InviteExclu, t time.Time) 
 	}
 	e.Nom, e.Motif = borner(e.Nom, 100), borner(e.Motif, 200)
 	e.Le = t.Unix()
-	l, err := LireInvitesExclus(ctx, db)
+	// Lecture dans la transaction : deux exclusions demandées en même temps
+	// sont gardées toutes les deux (revue du 02/01).
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
+	l, err := LireInvitesExclus(ctx, tx)
 	if err != nil {
 		return err
 	}
@@ -95,12 +107,19 @@ func ExclureInvite(ctx context.Context, db *sql.DB, e InviteExclu, t time.Time) 
 	if len(garde) >= maxExclusions {
 		return fmt.Errorf("%d exclusions au plus", maxExclusions)
 	}
-	return ecrireInvitesExclus(ctx, db, append(garde, e), e.Qui, "invite_exclu", e.Machine+" "+e.ID, t)
+	return ecrireInvitesExclus(ctx, tx, append(garde, e), e.Qui, "invite_exclu", e.Machine+" "+e.ID, t)
 }
 
 // ReintegrerInvite retire un invité de la liste ; audit.
 func ReintegrerInvite(ctx context.Context, db *sql.DB, machine, id, qui string, t time.Time) error {
-	l, err := LireInvitesExclus(ctx, db)
+	// Lecture dans la transaction : deux exclusions demandées en même temps
+	// sont gardées toutes les deux (revue du 02/01).
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
+	l, err := LireInvitesExclus(ctx, tx)
 	if err != nil {
 		return err
 	}
@@ -116,19 +135,15 @@ func ReintegrerInvite(ctx context.Context, db *sql.DB, machine, id, qui string, 
 	if !trouve {
 		return errors.New("cette VM n'est pas exclue")
 	}
-	return ecrireInvitesExclus(ctx, db, garde, qui, "invite_reintegre", machine+" "+id, t)
+	return ecrireInvitesExclus(ctx, tx, garde, qui, "invite_reintegre", machine+" "+id, t)
 }
 
-func ecrireInvitesExclus(ctx context.Context, db *sql.DB, l []InviteExclu, qui, action, objet string, t time.Time) error {
+// ecrireInvitesExclus valide aussi la transaction.
+func ecrireInvitesExclus(ctx context.Context, tx *sql.Tx, l []InviteExclu, qui, action, objet string, t time.Time) error {
 	if l == nil {
 		l = []InviteExclu{}
 	}
 	b, _ := json.Marshal(l)
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
 	if _, err := tx.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, ?)
 		ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le, modifie_par = excluded.modifie_par`,
 		cleInvitesExclus, string(b), t.Unix(), qui); err != nil {
