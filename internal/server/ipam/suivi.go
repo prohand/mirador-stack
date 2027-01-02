@@ -21,6 +21,7 @@ import (
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/charge"
+	"mirador-stack/internal/server/heuresure"
 )
 
 // Rythme : un tour toutes les 5 minutes (les agents relisent leurs adresses
@@ -60,7 +61,7 @@ func (s *Suivi) Boucle(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-minuterie.C:
-			if err := s.Tour(ctx, time.Now()); err != nil {
+			if err := s.Tour(ctx, heuresure.Maintenant()); err != nil {
 				s.Journal.Warn("adresses IP", "erreur", err)
 			}
 			minuterie.Reset(Rythme)

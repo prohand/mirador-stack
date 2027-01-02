@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/heuresure"
 )
 
 const (
@@ -126,7 +127,7 @@ func (s *Suivi) Boucle(ctx context.Context, active func() bool) {
 		if !active() {
 			continue
 		}
-		if err := s.Tour(ctx, time.Now(), active); err != nil && ctx.Err() == nil {
+		if err := s.Tour(ctx, heuresure.Maintenant(), active); err != nil && ctx.Err() == nil {
 			s.Journal.Warn("images Docker", "erreur", err)
 		}
 	}
@@ -313,7 +314,9 @@ func due(p Publiee, archs []string, t time.Time) bool {
 	default:
 		attente = apresErreur
 	}
-	return t.Sub(time.Unix(p.Essai, 0)) >= attente
+	// Essai daté du futur (l'heure du serveur a été fausse) : à refaire.
+	depuis := t.Sub(time.Unix(p.Essai, 0))
+	return depuis >= attente || depuis < -time.Hour
 }
 
 // --- Registre ----------------------------------------------------------------------

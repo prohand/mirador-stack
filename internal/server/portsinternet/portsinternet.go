@@ -25,6 +25,7 @@ import (
 
 	"mirador-stack/internal/adresses"
 	"mirador-stack/internal/gardien"
+	"mirador-stack/internal/server/heuresure"
 )
 
 const (
@@ -141,7 +142,7 @@ func (s *Suivi) Boucle(ctx context.Context) {
 		case <-s.canal():
 			force = true
 		}
-		if err := s.Tour(ctx, time.Now(), force); err != nil && ctx.Err() == nil {
+		if err := s.Tour(ctx, heuresure.Maintenant(), force); err != nil && ctx.Err() == nil {
 			s.Journal.Warn("ports vus d'Internet", "erreur", err)
 		}
 	}

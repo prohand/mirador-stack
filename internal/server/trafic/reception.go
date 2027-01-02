@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/protocole"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/ingestion"
 )
 
@@ -48,7 +49,7 @@ func (r *Recepteur) maintenant() time.Time {
 	if r.Maintenant != nil {
 		return r.Maintenant()
 	}
-	return time.Now()
+	return heuresure.Maintenant()
 }
 
 // refuser : réponse courte, en texte, sans détail interne.

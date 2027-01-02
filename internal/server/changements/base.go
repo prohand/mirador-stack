@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"mirador-stack/internal/server/heuresure"
 )
 
 // Plafonds de l'état (revue du 23/12) : une machine compromise envoyait des
@@ -268,7 +270,7 @@ func (d *Detecteur) ecrire(ctx context.Context, maj map[string]string, evs []nou
 		}
 	}
 	if purger {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM changements WHERE le < ?`, t.Add(-Conservation).Unix()); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM changements WHERE le < ?`, heuresure.PourPurger(t).Add(-Conservation).Unix()); err != nil {
 			return err
 		}
 		// Conteneurs disparus (voir conteneursDisparus).
@@ -280,7 +282,7 @@ func (d *Detecteur) ecrire(ctx context.Context, maj map[string]string, evs []nou
 		// Paquets : l'agent ne les envoie que 48 h ; état gardé 4 jours
 		// (voir valeurPaquet ; CAST lit le nombre avant « + »).
 		if _, err := tx.ExecContext(ctx, `DELETE FROM changements_etat WHERE cle LIKE 'pkg|%' AND CAST(valeur AS INTEGER) < ?`,
-			t.Add(-96*time.Hour).Unix()); err != nil {
+			heuresure.PourPurger(t).Add(-96*time.Hour).Unix()); err != nil {
 			return err
 		}
 	}

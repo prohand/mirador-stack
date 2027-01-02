@@ -28,6 +28,7 @@ import (
 	"io"
 	"log/slog"
 	"mirador-stack/internal/server/charge"
+	"mirador-stack/internal/server/heuresure"
 	essais "mirador-stack/internal/sondes"
 	"net/http"
 	"net/netip"
@@ -140,7 +141,7 @@ func (o *Options) completer() {
 		o.LignesMinute = 15_000
 	}
 	if o.Maintenant == nil {
-		o.Maintenant = time.Now
+		o.Maintenant = heuresure.Maintenant
 	}
 	if o.Journal == nil {
 		o.Journal = slog.New(slog.DiscardHandler)
@@ -745,6 +746,7 @@ func (g *Ingestion) horloge(r *http.Request, m Machine, maintenant time.Time) (D
 	if err != nil {
 		return 0, 0, false
 	}
+	heuresure.Noter(m.ID, time.UnixMilli(ms)) // aide à juger l'heure du serveur (SPEC § 625)
 	dec, d := g.opt.Horloge.Juger(time.UnixMilli(ms), maintenant)
 	// SPEC § 181 (revue du 10/12) : « -9223372036854775808 » débordait
 	// (écart de -292 ans jugé « bon »). Une heure à plus de 10 ans de celle

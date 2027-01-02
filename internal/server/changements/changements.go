@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/heuresure"
 )
 
 // Types de changement.
@@ -116,7 +117,7 @@ func (d *Detecteur) Boucle(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if err := d.Tour(ctx, time.Now()); err != nil {
+			if err := d.Tour(ctx, heuresure.Maintenant()); err != nil {
 				d.Journal.Warn("suivi des changements", "erreur", err)
 			}
 		}

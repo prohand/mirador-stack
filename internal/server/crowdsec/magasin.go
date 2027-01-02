@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"mirador-stack/internal/server/heuresure"
 )
 
 // Base à part (crowdsec.db), hors des sauvegardes de mirador : tout vient de
@@ -348,6 +350,7 @@ func (s *Suivi) lireDecisions(ctx context.Context, ou string, args ...any) (l []
 
 // purger : 90 jours, événements 30 jours, et un plafond.
 func (s *Suivi) purger(ctx context.Context, t time.Time) (err error) {
+	t = heuresure.PourPurger(t)
 	for _, x := range []struct {
 		sql string
 		arg any

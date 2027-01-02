@@ -28,6 +28,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"mirador-stack/internal/server/heuresure"
 )
 
 // AdresseBase : modèle de l'adresse de téléchargement (année-mois).
@@ -300,7 +302,7 @@ func (b *Base) Boucle(ctx context.Context, actif func() bool) {
 	tic := time.NewTicker(time.Minute)
 	defer tic.Stop()
 	for {
-		b.Tour(ctx, time.Now(), actif())
+		b.Tour(ctx, heuresure.Maintenant(), actif())
 		select {
 		case <-ctx.Done():
 			return

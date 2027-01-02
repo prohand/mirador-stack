@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/durees"
+	"mirador-stack/internal/server/heuresure"
 )
 
 // Historique des exécutions (SPEC § 95, demande du 20/11) : le serveur note
@@ -102,7 +103,7 @@ func machineDe(cle string) string {
 // collecteur), dont la place est limitée (SPEC § 307). suivie : tâches à ne
 // jamais effacer. emetteur vide : pas de limite (tâche créée à la main).
 func (n *Noteur) NoterDe(ctx context.Context, db *sql.DB, cle string, r Releve, emetteur string, suivie func(string) bool) error {
-	if r.Fin.IsZero() || cle == "" || r.Fin.After(time.Now().Add(toleranceFin)) {
+	if r.Fin.IsZero() || cle == "" || r.Fin.After(heuresure.Maintenant().Add(toleranceFin)) {
 		return nil
 	}
 	fin := r.Fin.Unix()
@@ -115,7 +116,7 @@ func (n *Noteur) NoterDe(ctx context.Context, db *sql.DB, cle string, r Releve, 
 	menage := time.Since(n.menageLe) > 24*time.Hour
 	n.mu.Unlock()
 	if menage {
-		if err := n.Oublier(ctx, db, time.Now()); err != nil {
+		if err := n.Oublier(ctx, db, heuresure.Maintenant()); err != nil {
 			return err
 		}
 	}

@@ -25,6 +25,7 @@ import (
 	"mirador-stack/internal/marche"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/direct"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/modeles"
 	"net/http"
 	"net/netip"
@@ -302,7 +303,7 @@ const dureeCacheCompte = 10 * time.Second
 // création du premier admin est écrit dans le journal du serveur.
 func Nouvelle(ctx context.Context, opt Options) (*Console, error) {
 	if opt.Maintenant == nil {
-		opt.Maintenant = time.Now
+		opt.Maintenant = heuresure.Maintenant
 	}
 	c := &Console{opt: opt, db: opt.DB, journal: opt.Journal, sessions: auth.NouveauMagasin(), verrous: auth.NouveauxVerrous(),
 		comptes: map[int64]compteCache{}, cache: cacheRequetes{tout: map[string]entreeRequete{}},

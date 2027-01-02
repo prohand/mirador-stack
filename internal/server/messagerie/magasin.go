@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"mirador-stack/internal/server/heuresure"
 )
 
 // Base à part (mail.db), hors sauvegardes : ces données personnelles sont
@@ -928,6 +930,7 @@ func vieillir(ctx context.Context, db *sql.DB, t time.Time) error {
 
 // purger : au-delà de la durée gardée, et au-delà du nombre.
 func purger(ctx context.Context, db *sql.DB, t time.Time, jours int) error {
+	t = heuresure.PourPurger(t)
 	avant := t.AddDate(0, 0, -jours).Unix()
 	for _, r := range []struct {
 		sql string

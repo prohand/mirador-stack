@@ -32,6 +32,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/protocole"
+	"mirador-stack/internal/server/heuresure"
 )
 
 // Limites.
@@ -116,7 +117,7 @@ type Magasin struct {
 // Nouveau prépare le magasin (table créée au besoin).
 func Nouveau(ctx context.Context, opt Options) (*Magasin, error) {
 	if opt.Maintenant == nil {
-		opt.Maintenant = time.Now
+		opt.Maintenant = heuresure.Maintenant
 	}
 	if opt.Journal == nil {
 		opt.Journal = slog.New(slog.DiscardHandler)
@@ -637,7 +638,7 @@ func (m *Magasin) Nettoyer(ctx context.Context) {
 	if m.opt.DB == nil {
 		return
 	}
-	now := m.opt.Maintenant()
+	now := heuresure.PourPurger(m.opt.Maintenant())
 	_, err1 := m.opt.DB.ExecContext(ctx, `DELETE FROM heures WHERE heure < ?`, now.Add(-dureePays).Unix())
 	_, err2 := m.opt.DB.ExecContext(ctx, `DELETE FROM heures WHERE genre IN ('i', 'z', 's', 'd') AND heure < ?`, now.Add(-dureeIP).Unix())
 	if err := errors.Join(err1, err2); err != nil {

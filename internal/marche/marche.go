@@ -111,6 +111,25 @@ func NoterPlantages(dossier string) error {
 	return errors.Join(debug.SetCrashOutput(h, debug.CrashOptions{}), h.Close()) // Go garde sa propre copie du descripteur
 }
 
+// DerniereHeure : dernière heure où le programme marchait (zéro : inconnue).
+// À lire avant Ouvrir.
+func DerniereHeure(dossier string) time.Time {
+	f := filepath.Join(dossier, nomEtat)
+	i, err := os.Stat(f)
+	if err != nil || i.Size() > tailleEtat {
+		return time.Time{}
+	}
+	b, err := os.ReadFile(f) // #nosec G304 -- dossier des données
+	var e etat
+	if err != nil || json.Unmarshal(b, &e) != nil || e.Demarre <= 0 {
+		return time.Time{}
+	}
+	if e.Arrete > 0 {
+		return time.Unix(e.Arrete, 0)
+	}
+	return i.ModTime()
+}
+
 // Ouvrir note le démarrage. arret : l'arrêt qui vient de finir (nil au tout
 // premier démarrage, ou après une restauration sans ce fichier).
 func Ouvrir(dossier, version string, t time.Time) (*Suivi, *Arret, error) {

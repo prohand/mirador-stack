@@ -45,6 +45,7 @@ import (
 
 	"github.com/klauspost/compress/zstd"
 
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/stockage"
 )
 
@@ -249,7 +250,7 @@ func Ouvrir(opt Options) (*Moteur, error) {
 		opt.Journal = slog.New(slog.DiscardHandler)
 	}
 	if opt.Maintenant == nil {
-		opt.Maintenant = time.Now
+		opt.Maintenant = heuresure.Maintenant
 	}
 	if err := os.MkdirAll(opt.Dossier, 0o750); err != nil {
 		return nil, err
@@ -951,7 +952,7 @@ func (m *Moteur) Purger() error {
 
 // purgerVerrou : Purger, m.mu tenu.
 func (m *Moteur) purgerVerrou() error {
-	limite := m.opt.Maintenant().Add(-m.reglages.Retention).UnixMilli()
+	limite := heuresure.PourPurger(m.opt.Maintenant()).Add(-m.reglages.Retention).UnixMilli()
 	var total int64
 	for _, f := range m.fichiers {
 		total += f.taille

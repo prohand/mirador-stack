@@ -22,6 +22,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"mirador-stack/internal/server/heuresure"
 )
 
 // Source : une liste publique.
@@ -206,7 +208,7 @@ func (l *Liste) Boucle(ctx context.Context, active func() bool) {
 	tic := time.NewTicker(time.Minute)
 	defer tic.Stop()
 	for {
-		l.Tour(ctx, time.Now(), active())
+		l.Tour(ctx, heuresure.Maintenant(), active())
 		select {
 		case <-ctx.Done():
 			return

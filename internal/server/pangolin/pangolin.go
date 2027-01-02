@@ -27,6 +27,7 @@ import (
 
 	"mirador-stack/internal/adresses"
 	"mirador-stack/internal/gardien"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/secrets"
 )
 
@@ -402,7 +403,7 @@ func (s *Suivi) Boucle(ctx context.Context) {
 		case <-t.C:
 		case <-s.appel:
 		}
-		if err := s.Tour(ctx, time.Now()); err != nil && ctx.Err() == nil {
+		if err := s.Tour(ctx, heuresure.Maintenant()); err != nil && ctx.Err() == nil {
 			s.Journal.Warn("pangolin", "erreur", err)
 		}
 	}

@@ -400,7 +400,7 @@ func (f *Flotte) config(w http.ResponseWriter, r *http.Request) {
 		if !avecSonde {
 			return 0, nil
 		}
-		return essaisDe(m.ID, vuSonde, time.Now())
+		return essaisDe(m.ID, vuSonde, f.opt.Maintenant())
 	}
 	dernierEssai, nomsEssai := essaisEnAttente()
 	if attente := lireAttente(r.Header.Get(protocole.EnteteAttendre)); attente > 0 &&

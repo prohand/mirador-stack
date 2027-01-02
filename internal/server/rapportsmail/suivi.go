@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/adresses"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/secrets"
 )
 
@@ -171,7 +172,7 @@ func (s *Suivi) Boucle(ctx context.Context) {
 			forcer = true
 		}
 		demarrage = false
-		if err := s.passer(ctx, time.Now(), forcer); err != nil && ctx.Err() == nil {
+		if err := s.passer(ctx, heuresure.Maintenant(), forcer); err != nil && ctx.Err() == nil {
 			s.Journal.Warn("rapports DMARC et TLS", "erreur", err)
 		}
 		// Une fois par heure au moins : Stalwart, et un nouvel essai si la boîte

@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/protocole"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/ingestion"
 )
 
@@ -96,7 +97,7 @@ func Nouvelle(opt Options) *Flotte {
 		opt.Journal = slog.New(slog.DiscardHandler)
 	}
 	if opt.Maintenant == nil {
-		opt.Maintenant = time.Now
+		opt.Maintenant = heuresure.Maintenant
 	}
 	return &Flotte{
 		opt: opt,
@@ -154,11 +155,11 @@ func (f *Flotte) Boucle(ctx context.Context) {
 			}
 			if time.Now().After(prochainMenage) {
 				prochainMenage = time.Now().Add(time.Hour)
-				f.oublierMachines(ctx, time.Now())
+				f.oublierMachines(ctx, f.opt.Maintenant())
 			}
 			if time.Now().After(prochainNettoyage) && f.opt.DossierVersions != "" {
 				prochainNettoyage = time.Now().Add(24 * time.Hour)
-				faites, err := NettoyerVersions(ctx, f.opt.DB, f.opt.DossierVersions, "systeme", time.Now())
+				faites, err := NettoyerVersions(ctx, f.opt.DB, f.opt.DossierVersions, "systeme", f.opt.Maintenant())
 				if err != nil {
 					f.opt.Journal.Warn("nettoyage des versions de l'agent", "erreur", err)
 				}

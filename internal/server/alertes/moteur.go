@@ -24,6 +24,7 @@ import (
 	"github.com/prometheus/prometheus/storage"
 
 	"mirador-stack/internal/server/gabarit"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/texte"
 )
 
@@ -280,7 +281,7 @@ func Nouveau(ctx context.Context, opt Options) (*Moteur, error) {
 		opt.Journal = slog.New(slog.DiscardHandler)
 	}
 	if opt.Maintenant == nil {
-		opt.Maintenant = time.Now
+		opt.Maintenant = heuresure.Maintenant
 	}
 	if opt.Grace == 0 {
 		opt.Grace = 3 * time.Minute
@@ -565,9 +566,12 @@ func (m *Moteur) Boucle(ctx context.Context) {
 	verif := time.NewTicker(10 * time.Second)
 	defer verif.Stop()
 	for {
-		attente := time.Until(m.prochaineEcheance())
-		if attente < 0 {
-			attente = 0
+		attente := max(0, m.prochaineEcheance().Sub(m.opt.Maintenant()))
+		// Heure du serveur douteuse et personne pour trancher : le parc
+		// entier paraîtrait muet. On juge dès qu'on sait (SPEC § 625).
+		indecise := heuresure.Indecise()
+		if indecise {
+			attente = 5 * time.Second
 		}
 		minuterie := time.NewTimer(attente)
 		select {
@@ -585,14 +589,18 @@ func (m *Moteur) Boucle(ctx context.Context) {
 			if sondes || machines {
 				m.fermerRetirees(ctx)
 			}
-			if m.heureReculee(m.opt.Maintenant()) {
+			if !indecise && m.heureReculee(m.opt.Maintenant()) {
 				m.EvaluerDues(ctx, m.opt.Maintenant())
 			}
 		case <-minuterie.C:
-			m.EvaluerDues(ctx, m.opt.Maintenant())
+			if !indecise {
+				m.EvaluerDues(ctx, m.opt.Maintenant())
+			}
 		case <-m.reveil:
 			minuterie.Stop()
-			m.evaluerAuReveil(ctx, m.opt.Maintenant())
+			if !indecise {
+				m.evaluerAuReveil(ctx, m.opt.Maintenant())
+			}
 		}
 	}
 }

@@ -23,6 +23,7 @@ import (
 	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/secrets"
 )
 
@@ -138,7 +139,7 @@ func NouveauPostier(ctx context.Context, opt OptionsPostier) (*Postier, error) {
 		opt.Journal = slog.New(slog.DiscardHandler)
 	}
 	if opt.Maintenant == nil {
-		opt.Maintenant = time.Now
+		opt.Maintenant = heuresure.Maintenant
 	}
 	if opt.Fabrique == nil {
 		opt.Fabrique = fabriquer

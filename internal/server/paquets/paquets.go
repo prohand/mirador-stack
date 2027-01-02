@@ -33,6 +33,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/heuresure"
 )
 
 // Periode : un tour toutes les 10 minutes.
@@ -86,7 +87,7 @@ func (s *Suivi) Boucle(ctx context.Context) {
 	t := time.NewTicker(Periode)
 	defer t.Stop()
 	for {
-		if err := s.Tour(ctx, time.Now()); err != nil && ctx.Err() == nil {
+		if err := s.Tour(ctx, heuresure.Maintenant()); err != nil && ctx.Err() == nil {
 			s.Journal.Warn("paquets en attente : tour", "erreur", err)
 		}
 		select {

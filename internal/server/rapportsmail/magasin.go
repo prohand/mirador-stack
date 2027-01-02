@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"mirador-stack/internal/server/heuresure"
 )
 
 const (
@@ -134,7 +136,7 @@ func aVous(l []string, d string) bool {
 }
 
 func (s *Suivi) purger(ctx context.Context, t time.Time) error {
-	_, err := s.DB.ExecContext(ctx, `DELETE FROM rapports WHERE fin < ?`, t.Add(-Garde).Unix())
+	_, err := s.DB.ExecContext(ctx, `DELETE FROM rapports WHERE fin < ?`, heuresure.PourPurger(t).Add(-Garde).Unix())
 	return err
 }
 

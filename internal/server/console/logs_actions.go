@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/stockage/journaux"
 )
 
@@ -430,7 +431,7 @@ func nettoyerRequete(brut string) (string, error) {
 			w[k] = x
 		}
 	}
-	if _, err := lireFiltresLogs(w, time.Now()); err != nil {
+	if _, err := lireFiltresLogs(w, heuresure.Maintenant()); err != nil {
 		return "", err
 	}
 	s := w.Encode()
