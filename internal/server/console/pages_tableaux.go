@@ -1001,7 +1001,7 @@ func (c *Console) calculerCourbe(ctx context.Context, q *req, p *Panneau, vals m
 		// Tableau : changements des machines de la courbe (SPEC § 188). Séries
 		// sans étiquette « instance » (somme par mode…) : la machine choisie
 		// dans le filtre, s'il n'y en a qu'une.
-		if len(donnees.instances) == 0 && !strings.ContainsAny(vals["instance"], "|*.()[]\\") {
+		if len(donnees.instances) == 0 && uneSeuleMachine(vals["instance"]) {
 			donnees.instances = []string{vals["instance"]}
 		}
 		fin := time.Unix(donnees.X[n-1], 0).Add(pasPour(d))
@@ -1019,10 +1019,16 @@ func (c *Console) calculerCourbe(ctx context.Context, q *req, p *Panneau, vals m
 	return donnees
 }
 
+// uneSeuleMachine : la valeur du filtre est un nom de machine, pas une
+// expression (« a|b », « .* »). Un point seul est permis : « srv.lan ».
+func uneSeuleMachine(valeur string) bool {
+	return valeur != "" && !strings.ContainsAny(valeur, `|*+?^$()[]{}\`)
+}
+
 // seuilModele : seuil du modèle pour une seule machine qui le porte (nil
 // sinon : plusieurs machines, ou modèle pas porté).
 func (c *Console) seuilModele(ctx context.Context, s *SeuilModele, instance string) *float64 {
-	if s == nil || instance == "" || strings.ContainsAny(instance, "|*.()[]") {
+	if s == nil || !uneSeuleMachine(instance) {
 		return nil
 	}
 	var id int64
