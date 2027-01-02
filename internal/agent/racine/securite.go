@@ -271,15 +271,16 @@ func lireSSHD(racine string) confSSHD {
 		}
 		sc := bufio.NewScanner(bytes.NewReader(b))
 		for sc.Scan() {
-			cle, reste, _ := strings.Cut(strings.Replace(strings.TrimSpace(sc.Text()), "=", " ", 1), " ")
-			cle = strings.ToLower(cle)
-			if i := strings.IndexByte(cle, '\t'); i > 0 {
-				cle, reste = cle[:i], cle[i+1:]+" "+reste
+			// « mot valeur », « mot<tabulation>valeur » ou « mot = valeur ». Seul
+			// le mot passe en minuscules : la casse compte dans un chemin.
+			cle, reste := strings.TrimSpace(sc.Text()), ""
+			if i := strings.IndexAny(cle, " \t="); i >= 0 {
+				cle, reste = cle[:i], strings.TrimPrefix(strings.TrimLeft(cle[i:], " \t"), "=")
 			}
+			cle = strings.ToLower(cle)
 			if cle == "" || cle[0] == '#' {
 				continue
 			}
-			// La casse compte dans un chemin : reprise de la ligne.
 			mots := strings.Fields(strings.ReplaceAll(reste, `"`, ""))
 			switch cle {
 			case "match":
