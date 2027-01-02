@@ -357,6 +357,7 @@ func TestScenarioCS(t *testing.T) {
 		"moi/ssh":                       {"moi/ssh", ""},
 		"crowdsecurity/../x":            {"../x", ""},
 		"manual 'ban' from 'localhost'": {"bannissement à la main", ""},
+		"mirador : insiste":             {"mirador : insiste", ""}, // la raison écrite reste visible
 	} {
 		if scenarioCS(x) != y[0] || ficheScenario(x) != y[1] {
 			t.Errorf("%s : %q %q", x, scenarioCS(x), ficheScenario(x))

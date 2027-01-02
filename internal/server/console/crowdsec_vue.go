@@ -20,7 +20,7 @@ import (
 // scenarioCS : nom court d'un scénario. L'auteur « crowdsecurity » est celui
 // de presque tous : le nom entier reste dans la bulle d'aide.
 func scenarioCS(s string) string {
-	if crowdsec.ALaMain(s) {
+	if strings.HasPrefix(s, "manual '") { // cscli ; celui fait depuis Mirador garde sa raison
 		return "bannissement à la main"
 	}
 	return strings.TrimPrefix(s, "crowdsecurity/")

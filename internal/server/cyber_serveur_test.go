@@ -114,7 +114,7 @@ func TestAttaquesDirectSources(t *testing.T) {
 		return crowdsec.Alerte{ID: id, T: t0.Unix(), Fin: t0.Unix(), Scenario: scenario, Machine: "vps", Valeur: "198.51.100.11", Simulee: simulee, Bannie: true}
 	}
 	s.apresAlertesCrowdsec([]crowdsec.Alerte{alerte(1, "crowdsecurity/ssh-bf", false), alerte(2, "crowdsecurity/ssh-bf", true),
-		alerte(3, "crowdsecurity/iptables-scan-multi_ports", false), alerte(4, "manual 'ban' from 'admin'", false), alerte(1, "crowdsecurity/ssh-bf", false)})
+		alerte(3, "crowdsecurity/iptables-scan-multi_ports", false), alerte(4, "manual 'ban' from 'admin'", false), alerte(5, "mirador : bannie à la main", false), alerte(1, "crowdsecurity/ssh-bf", false)})
 	l, _ := s.attaques.Depuis(0, 10)
 	if len(l) != 3 || l[0].Genre != attaques.Web || l[0].N != 80 || l[1].Genre != attaques.Messagerie || l[2].Genre != attaques.CrowdSec || !l[2].Banni {
 		t.Errorf("%+v", l)

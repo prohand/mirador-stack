@@ -294,8 +294,14 @@ func DuPareFeu(scenario string) bool {
 	return strings.Contains(scenario, "scan-multi_ports") || strings.Contains(scenario, "iptables")
 }
 
-// ALaMain : bannissement décidé par quelqu'un, pas une attaque vue.
-func ALaMain(scenario string) bool { return strings.HasPrefix(scenario, "manual '") }
+// prefixeMirador : début du scénario d'un bannissement fait depuis l'interface.
+const prefixeMirador = "mirador : "
+
+// ALaMain : bannissement décidé par quelqu'un (commande cscli, ou Mirador),
+// pas une attaque vue.
+func ALaMain(scenario string) bool {
+	return strings.HasPrefix(scenario, "manual '") || strings.HasPrefix(scenario, prefixeMirador)
+}
 
 // leverAbsentes : bannissements que CrowdSec n'a plus. sauf : alertes dont
 // toutes les décisions n'ont pas été gardées.
