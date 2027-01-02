@@ -348,19 +348,22 @@ func sansEnteteSyslog(s string) string {
 // httplog : ip:port [date] frontend backend/serveur TR/Tw/Tc/Tr/Ta code
 // octets cookie cookie état conns files {captures} "MÉTHODE chemin PROTO"
 // tcplog  : ip:port [date] frontend backend/serveur Tw/Tc/Tt octets état conns files
+// Format réglé à la main avec « [IPv6]:port » : lu aussi.
 func lireHAProxy(j []jeton, tcp bool) (Requete, bool) {
 	r := Requete{Envoye: -1, Recu: -1, Duree: -1, TCP: tcp}
+	if len(j) > 1 && j[0].genre == '[' && strings.HasPrefix(j[1].texte, ":") {
+		j = append([]jeton{{genre: ' ', texte: j[0].texte + j[1].texte}}, j[2:]...)
+	}
 	if len(j) < 9 || j[0].genre != ' ' || j[1].genre != '[' || !strings.Contains(j[3].texte, "/") || strings.Count(j[4].texte, "/") < 2 {
 		return r, false
 	}
-	ip, _, ok := strings.Cut(j[0].texte, ":")
-	if strings.HasPrefix(j[0].texte, "[") { // [IPv6]:port
-		ip, _, ok = strings.Cut(strings.TrimPrefix(j[0].texte, "["), "]")
-	}
-	if !ok || !estAdresse(ip) {
+	// Le port suit le dernier « : » : HAProxy écrit une adresse IPv6 sans
+	// crochets (« 2001:db8::12:33317 », « ::ffff:192.168.1.5:52426 »).
+	k := strings.LastIndexByte(j[0].texte, ':')
+	if k < 0 || !estAdresse(j[0].texte[:k]) {
 		return r, false
 	}
-	r.IP = ip
+	r.IP = j[0].texte[:k]
 	r.Routeur = j[2].texte
 	minuteurs := strings.Split(j[4].texte, "/")
 	if tcp != (len(minuteurs) == 3) {
