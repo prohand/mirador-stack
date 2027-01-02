@@ -683,6 +683,9 @@ MS dependance groupe:vms pve1                 # the VMs depend on Proxmox
 MS dependance-supprimer 1
 ```
 
+Two machines cannot depend on each other, even through a third one: Mirador refuses. And if older rules made two alerts
+silence each other, both are sent.
+
 ### Containers looping on the same failure
 
 When several containers keep restarting for the same reason, you get a single alert, on the cause. Mirador reads Compose
