@@ -271,9 +271,20 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 		sqlAuditCite = ` AND (` + objet + ` OR action LIKE ? ESCAPE '\' OR qui LIKE ? ESCAPE '\')`
 		argsAuditCite = append(argsAuditCite, m, m, m)
 	}
+	// Types voulus : aussi dans la requête, avant la limite (revue du 02/01 :
+	// les sondes étaient coupées par les autres alertes).
+	veut := func(typ string) bool { return len(f.Types) == 0 || f.Types[typ] }
+	if len(f.Types) > 0 {
+		sqlAlerte += ` AND (active_le BETWEEN ? AND ? AND (regle GLOB 'Sonde*' AND ? OR regle NOT GLOB 'Sonde*' AND ?) OR fin BETWEEN ? AND ? AND ?)`
+		argsAlerte = append(argsAlerte, f.Debut.UnixMilli(), f.Fin.UnixMilli(), veut(evSonde), veut(evAlerte), f.Debut.UnixMilli(), f.Fin.UnixMilli(), veut(evResolu))
+	}
+	ordre := "active_le"
+	if !veut(evSonde) && !veut(evAlerte) { // les fins seules : les plus récentes
+		ordre = "fin"
+	}
 	// Alertes : début (passage en alerte) et fin.
 	if rows, err := c.db.QueryContext(ctx, `SELECT id, regle, etiquettes, gravite, active_le, fin, resume FROM alertes
-		WHERE active_le > 0 AND (active_le BETWEEN ? AND ? OR fin BETWEEN ? AND ?)`+sqlAlerte+` ORDER BY active_le DESC LIMIT ?`,
+		WHERE active_le > 0 AND (active_le BETWEEN ? AND ? OR fin BETWEEN ? AND ?)`+sqlAlerte+` ORDER BY `+ordre+` DESC LIMIT ?`,
 		append(argsAlerte, 4*f.Max)...); err == nil {
 		for rows.Next() {
 			var id, active, fin int64
