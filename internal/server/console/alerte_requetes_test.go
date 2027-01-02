@@ -39,7 +39,7 @@ func TestRequetesAlerte(t *testing.T) {
 	noter("web2", "198.51.100.9", "sql · autre-machine.example/ · 403", 5, 5*time.Minute)
 	noter("web1", "198.51.100.8", "sql · autre-adresse.example/ · 403", 5, 5*time.Minute)
 	e.Ecrire(t.Context(), m)
-	pageContient(t, alerte("198.51.100.9"), []string{"Requêtes de 198.51.100.9", "site.example/.env", `<td class="nombre">42</td>`, "site.example/&lt;b&gt;", "injection SQL",
+	pageContient(t, alerte("198.51.100.9"), []string{"Requêtes de " + string(avecFiches("198.51.100.9")), "site.example/.env", `<td class="nombre">42</td>`, "site.example/&lt;b&gt;", "injection SQL",
 		"mot de passe refusé", "réponse inconnue pour 1", "sans la page", "/address?ip=198.51.100.9"}, []string{"vieux.example", "autre-machine", "autre-adresse", "à regarder</span>", "site.example/<b>"})
 	noter("web1", "198.51.100.9", "fichier · site.example/sauvegarde.sql · 200", 1, 5*time.Minute)
 	e.Ecrire(t.Context(), m)
