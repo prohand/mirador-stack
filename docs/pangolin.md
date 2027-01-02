@@ -263,6 +263,31 @@ Les noms des menus peuvent changer selon la version de Pangolin.
 - Pas de limite de taille à régler : mirador borne lui-même les corps
   (32 Mio pour les agents, 1 Mio pour la console).
 
+### Contrôle de santé (« Health check ») des deux ressources
+
+Pangolin retire une cible en mauvaise santé : les visiteurs reçoivent alors
+une erreur 503. Ses réglages d'origine la retirent au premier contrôle raté,
+donc à chaque mise à jour de mirador, et il arrive qu'il ne la remette pas.
+
+À régler sur la console **et** sur l'ingestion (Newt 1.12 ou plus récent) :
+
+| Onglet | Réglage | Valeur |
+|---|---|---|
+| Stratégie | | TCP |
+| Connexion | Port | `9441` pour la console, `9440` pour l'ingestion |
+| Connexion | Délai d'attente | 5 |
+| Avancé | Intervalle de santé | 15 |
+| Avancé | Seuil de non-santé | 10 |
+| Avancé | Intervalle malsain | 5 |
+| Avancé | Seuil de santé | 1 |
+
+- La cible n'est retirée qu'après 2 à 3 minutes de panne. Une mise à jour
+  coupe mirador moins longtemps (25 secondes environ).
+- **Pas de HTTP sur `/sante`** : cette page répond 503 quand le disque est
+  plein. Pangolin couperait la console au moment où elle sert le plus.
+- Avec une seule cible, le contrôle peut aussi rester désactivé : Pangolin
+  n'a pas d'autre cible à proposer.
+
 ## 7. Traefik (fichiers de Pangolin)
 
 - Dans `traefik_config.yml`, l'entrée `websecure` ne doit **pas** avoir
@@ -427,6 +452,23 @@ Puis Réglages › Notifications › Olvid › message de test.
   dans Réglages **avant** de couper l'ancien accès, sinon les agents
   perdent le serveur.
 - Ne pas laisser l'ancien accès nginx ouvert en parallèle.
+- **Erreur 503 qui reste après une mise à jour**, alors que `docker ps`
+  montre mirador « healthy » : Pangolin n'a pas remis la cible. La ressource
+  est « En mauvaise santé » dans sa liste, et cette commande affiche `0` en
+  face d'elle (nombre de cibles en service) :
+
+  ```bash
+  docker exec pangolin curl -s http://localhost:3001/api/v1/traefik-config | python3 -c 'import json,sys; [print(n, len(s.get("loadBalancer",{}).get("servers",[]))) for n,s in json.load(sys.stdin)["http"]["services"].items()]'
+  ```
+
+  Relancer Newt la remet en service (`newt` : le nom de votre conteneur).
+  Les sites qui passent par lui sont coupés quelques secondes :
+
+  ```bash
+  docker restart newt
+  ```
+
+  Ensuite, régler le contrôle de santé (partie 6).
 
 ## 11. Modèle de menaces
 

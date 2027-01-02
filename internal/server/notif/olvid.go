@@ -140,6 +140,13 @@ func numeroteurOlvid() grpc.DialOption {
 	})
 }
 
+// verificationOlvid : vérification de la connexion au daemon (SPEC § 610).
+// gRPC en accepte une toutes les 5 minutes au plus, et seulement pendant un
+// appel. Avant : toutes les 30 s, même sans appel ; le daemon coupait la
+// connexion (« too_many_pings »). Un daemon disparu reste repéré en 10 s au
+// premier envoi : Timeout règle aussi l'attente de TCP (TCP_USER_TIMEOUT).
+var verificationOlvid = keepalive.ClientParameters{Time: 6 * time.Minute, Timeout: 10 * time.Second}
+
 // delaiAppel : chaque appel gRPC simple est borné (repris de gladys-olvid).
 const delaiAppel = 15 * time.Second
 
@@ -163,7 +170,7 @@ func nouvelOlvid(cfg Olvid, cle string) (*olvid, error) {
 		// Réseau Docker interne, sans TLS (le daemon ne publie aucun port) :
 		// adresse privée ou locale seulement (SPEC § 181 (revue du 10/12)).
 		grpc.WithTransportCredentials(insecure.NewCredentials()), numeroteurOlvid(),
-		grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: 30 * time.Second, Timeout: 10 * time.Second, PermitWithoutStream: true}),
+		grpc.WithKeepaliveParams(verificationOlvid),
 		grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(4<<20)))
 	if err != nil {
 		return nil, fmt.Errorf("olvid : %w", err)

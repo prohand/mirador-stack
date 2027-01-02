@@ -2076,7 +2076,7 @@ Constat : Google l'annonce, Chrome n'accepte plus à partir du 15 mars 2027 les 
 
 **Menaces et coût** : aucun changement, même formulaire et mêmes droits. **Tests** : `TestPageAlertesSimple`.
 
-## 609. Alerte d'une adresse bloquée, et titres de la page Règles (demande du 01/01) **[À valider]**
+## 609. Alerte d'une adresse bloquée, et titres de la page Règles (demande du 01/01) **[Validé le 01/01]**
 
 Constat : « Attaques web » compte les requêtes de l'heure écoulée. L'alerte restait donc affichée une heure après le blocage de l'adresse.
 
@@ -2085,3 +2085,12 @@ Constat : « Attaques web » compte les requêtes de l'heure écoulée. L'alerte
 - **Page Règles** : « Fournies par Mirador » devient « Générales » (pour tout le parc), « Posées par les modèles » devient « Par type de machine » (elles se règlent dans le modèle). Les deux venaient de Mirador, les anciens titres ne disaient pas la différence.
 
 **Choix** : la série d'une adresse bloquée est écrite à 0 plutôt que retirée, sinon sa dernière valeur resterait lisible 5 min. Bannie par CrowdSec : les réponses 403 ne comptent pas, ce sont celles que le proxy arrête et écrit quand même dans son journal. Un captcha n'est pas un blocage. **Limites** : une adresse bloquée avant cette version n'a pas de date de début, son alerte garde l'ancien comportement ; de même pour une adresse publiée sans confirmation juste avant un redémarrage. Adresse masquée par le réglage du trafic web : rien à reconnaître. Débloquée dans l'heure, son alerte peut revenir. **Menaces** : une adresse bloquée par erreur ne cache rien, ce qui passe encore a sa propre alerte, plus grave que la première (avertissement au lieu d'information). Aucune nouvelle entrée, mêmes droits. **Coût** : une lecture du réglage par minute, seulement s'il y a des attaques ; 1,5 ms pour 500 adresses bloquées et 100 attaquants ; 0,2 ms par attaquant avec 20 000 bannissements CrowdSec. Une date par blocage dans le réglage. Rien sur les agents. **Tests** : `TestBlocagesPourAlertes`, `TestSuivreAuto`, `TestBloquerFermeAlerte`, `TestApresBlocage`, `TestAttaquesAdresseBloquee`, `TestPartiesDesRegles`.
+
+## 610. Erreur 503 derrière Pangolin, et liaison avec Olvid (demande du 02/01) **[À valider]**
+
+Constat : après la mise à jour 0.64.0, la console est restée en erreur 503 alors que Mirador allait bien. Pangolin l'avait retirée pendant les 25 secondes de redémarrage, puis ne l'avait pas remise.
+
+- **Guide Pangolin** : réglages du contrôle de santé pour qu'une mise à jour ne retire plus la cible, et comment reconnaître puis réparer ce 503.
+- **Liaison avec Olvid** : Mirador vérifiait la connexion toutes les 30 s, même sans rien envoyer. gRPC en accepte une toutes les 5 minutes, et seulement pendant un appel : le daemon coupait la connexion (« too_many_pings »), qui se rétablissait seule. Mirador attend maintenant 6 minutes, et seulement pendant un appel.
+
+**Choix** : contrôle TCP plutôt que `/sante`, qui répond 503 quand le disque est plein : la console serait coupée au moment où elle sert le plus. Olvid : garder la vérification plutôt que la retirer, car son délai de 10 s règle aussi l'attente de TCP. **Limites** : l'oubli vient de Pangolin ou de Newt, pas de Mirador ; une panne de plus de 2 à 3 minutes peut encore le provoquer. Sa cause exacte n'est pas prouvée. **Menaces** : aucune nouvelle entrée, rien de changé aux accès. **Coût** : deux petits paquets de moins par minute vers Olvid ; RAM et disque inchangés. **Mesuré** : vrai contrôle de Newt 1.23.0, coupure de 25 s : cible retirée en 3 s avec un seuil de 1, jamais avec 15 s et un seuil de 10 (retirée à 148 s si la panne dure). Olvid, serveur gRPC d'essai : coupé au bout de 2 min avant, tenu après ; daemon disparu repéré en 10,6 s dans les deux cas. **Tests** : `TestVerificationOlvid`.

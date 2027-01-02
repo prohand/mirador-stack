@@ -14,7 +14,6 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
-	"google.golang.org/grpc/keepalive"
 
 	cmdv1 "mirador-stack/internal/server/notif/olvid/pb/olvid/daemon/command/v1"
 	dtv1 "mirador-stack/internal/server/notif/olvid/pb/olvid/daemon/datatypes/v1"
@@ -67,7 +66,7 @@ func nouvelAdminOlvid(adresse, cle string) (*AdminOlvid, error) {
 		return nil, fmt.Errorf("olvid.adresse : %w", err)
 	}
 	conn, err := grpc.NewClient(adresse, grpc.WithTransportCredentials(insecure.NewCredentials()), numeroteurOlvid(),
-		grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: 30 * time.Second, Timeout: 10 * time.Second}),
+		grpc.WithKeepaliveParams(verificationOlvid),
 		grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(4<<20)))
 	if err != nil {
 		return nil, fmt.Errorf("olvid : %w", err)

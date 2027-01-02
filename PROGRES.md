@@ -302,7 +302,7 @@
 - **Mesures** : 25 ns par essai d'une sonde HTTPS, aucune mémoire allouée ; une série de plus par site concerné, aucune pour les autres. Disque : rien pour un parc sans site concerné.
 - **À mettre à jour** : le serveur, puis les collecteurs (pour les sondes faites depuis eux).
 
-## Alerte d'une adresse bloquée, titres de la page Règles (SPEC § 609) **[À valider]**
+## Alerte d'une adresse bloquée, titres de la page Règles (SPEC § 609) **[Validé le 01/01]**
 
 - Bloquer une adresse ferme ses alertes « Attaques web » et « Connexions Windows ratées ».
 - Si elle arrive encore 20 min après, une alerte à part le dit : « Adresse bloquée qui passe encore ».
@@ -310,14 +310,21 @@
 - **Mesures** : 1,5 ms par minute avec 500 adresses bloquées et 100 attaquants, rien sans attaque ; 0,2 ms par attaquant avec 20 000 bannissements CrowdSec. Mémoire : une date par adresse publiée (2 000 au plus). Disque : quelques octets par blocage.
 - **À mettre à jour** : le serveur seulement.
 
+## Erreur 503 derrière Pangolin, liaison avec Olvid (SPEC § 610) **[À valider]**
+
+- Guide Pangolin : contrôle de santé à régler pour qu'une mise à jour ne coupe plus la console, et quoi faire si le 503 reste.
+- Olvid : vérifications de connexion espacées, le message « too_many_pings » ne revient plus.
+- **Mesures** : deux petits paquets de moins par minute vers Olvid, RAM et disque inchangés. Daemon disparu : repéré en 10,6 s, comme avant.
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
-Mise à jour le 01/01. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
+Mise à jour le 02/01. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
-- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563), 0.58.0 (30/12, SPEC § 564 à 566), 0.59.0 (31/12, SPEC § 567 à 581), 0.60.0 (01/01, SPEC § 582 à 597), 0.60.1 (01/01, SPEC § 598), 0.61.0 (01/01, SPEC § 599 à 605), 0.62.0 (01/01, SPEC § 606) et 0.63.0 (01/01, SPEC § 607 et 608). Le détail des versions est dans les Releases GitHub.
+- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563), 0.58.0 (30/12, SPEC § 564 à 566), 0.59.0 (31/12, SPEC § 567 à 581), 0.60.0 (01/01, SPEC § 582 à 597), 0.60.1 (01/01, SPEC § 598), 0.61.0 (01/01, SPEC § 599 à 605), 0.62.0 (01/01, SPEC § 606), 0.63.0 (01/01, SPEC § 607 et 608) et 0.64.0 (01/01, SPEC § 609). Le détail des versions est dans les Releases GitHub.
 - **Nouvelle clé de signature** : les 25 machines du parc ont la nouvelle clé (01/01). La première clé reste en service jusqu'à l'étape 5 du § 577 (automne 2027), pas encore demandée.
-- **À publier** : SPEC § 609.
-- **À valider** : SPEC § 582 à 598, § 609. § 491 à 581 sont validés le 31/12, § 599 à 608 le 01/01.
+- **À publier** : SPEC § 610.
+- **À valider** : SPEC § 582 à 598, § 610. § 491 à 581 sont validés le 31/12, § 599 à 609 le 01/01.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.
