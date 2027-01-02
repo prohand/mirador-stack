@@ -3,6 +3,7 @@
 package bmc
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -134,6 +135,9 @@ func (r *redfish) get(ctx context.Context, chemin string, v any) error {
 // errBarre : la carte veut le même chemin avec un « / » final.
 var errBarre = errors.New("carte de gestion : « / » final demandé")
 
+// errPage404 : la carte répond, mais n'a pas cette page.
+var errPage404 = errors.New("page absente")
+
 func (r *redfish) getUn(ctx context.Context, chemin string, v any) error {
 	if !cheminValide(chemin) {
 		return errReponse
@@ -159,6 +163,9 @@ func (r *redfish) getUn(ctx context.Context, chemin string, v any) error {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
 		if memeAvecBarre(resp) {
 			return errBarre
+		}
+		if resp.StatusCode == http.StatusNotFound {
+			return fmt.Errorf("carte de gestion %s → HTTP 404 : %w", chemin, errPage404)
 		}
 		return fmt.Errorf("carte de gestion %s → HTTP %d", chemin, resp.StatusCode)
 	}
@@ -233,24 +240,45 @@ func (r *redfish) Lire(ctx context.Context) (*Releve, error) {
 	if err != nil {
 		return rel, err
 	}
+	// Un châssis secondaire (baie de disques…) peut annoncer des pages que la
+	// carte n'a pas (404) : les autres sont lus quand même. Aucune page lue :
+	// l'erreur est rendue. Toute autre erreur arrête la lecture.
+	lues, absente := 0, error(nil)
+	suite := func(err error) bool {
+		switch {
+		case err == nil:
+			lues++
+		case errors.Is(err, errPage404):
+			absente = cmp.Or(absente, err)
+		default:
+			return false
+		}
+		return true
+	}
 	for _, chemin := range chassis {
 		var c struct {
 			Thermal lien `json:"Thermal"`
 			Power   lien `json:"Power"`
 		}
-		if err := r.get(ctx, chemin, &c); err != nil {
+		if err := r.get(ctx, chemin, &c); errors.Is(err, errPage404) {
+			absente = cmp.Or(absente, err)
+			continue
+		} else if err != nil {
 			return rel, err
 		}
 		if cheminValide(c.Thermal.ID) {
-			if err := r.thermique(ctx, c.Thermal.ID, rel); err != nil {
+			if err := r.thermique(ctx, c.Thermal.ID, rel); !suite(err) {
 				return rel, err
 			}
 		}
 		if cheminValide(c.Power.ID) {
-			if err := r.puissance(ctx, c.Power.ID, rel); err != nil {
+			if err := r.puissance(ctx, c.Power.ID, rel); !suite(err) {
 				return rel, err
 			}
 		}
+	}
+	if lues == 0 && absente != nil {
+		return rel, absente
 	}
 	// Firmware de la carte : facultatif (un refus ici ne fait pas échouer).
 	if ms, err := r.membres(ctx, "/redfish/v1/Managers"); err == nil && len(ms) > 0 {
