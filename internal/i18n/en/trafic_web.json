@@ -272,7 +272,7 @@
   "Voir la liste": "See the list",
   "Voir le trafic web": "See web traffic",
   "Voir le trafic web de cette machine": "See this machine's web traffic",
-  "Voir les requêtes de cette adresse": "See this address's requests",
+  "Requêtes de l'adresse": "Requests of the address",
   "Voir les requêtes en erreur (4xx)": "See requests in error (4xx)",
   "Voir les requêtes en erreur (5xx)": "See requests in error (5xx)",
   "Voir les requêtes lentes": "See slow requests",

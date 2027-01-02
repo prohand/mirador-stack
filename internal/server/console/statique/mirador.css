@@ -3121,6 +3121,11 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .bl-pied { margin: 0 4px; }
 /* Trois onglets sur un téléphone de 390 px. */
 @media (max-width: 640px) { .page-flux .flux-onglets .segment a { padding-left: 8px; padding-right: 8px; } }
+/* Boutons d'une adresse (SPEC § 619) : ceux de chaque formulaire se rangent avec les autres ; deux par ligne au téléphone, le dernier prend la place qui reste. */
+.bl-gestes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; } .bl-gestes:not(:has(*)) { display: none; }
+.bl-gestes form { display: contents; } .bl-gestes .case { flex: 1 0 100%; margin: 0; }
+@media (max-width: 640px) { .bl-gestes :is(button, .bouton) { flex: 1 1 calc(50% - 4px); box-sizing: border-box; margin: 0; justify-content: center; text-align: center; } .bl-gestes :is(.bl-duree, .bl-bloquer) { flex: 1 0 100%; } .bl-gestes .bl-duree select { flex: 1; } }
+.cyber-chercher + .segment { margin: 12px 0; } .fil-ariane:has(+ .message) > span:last-child { display: none; }
 @media (max-width: 1000px) { .bl-tete { grid-template-columns: auto minmax(0, 1fr); } .bl-tete > .bl-recherche { grid-column: 1 / -1; margin-top: 8px; } }
 @media (max-width: 640px) {
   .bl-tete { align-items: start; } .bl-ecusson { width: 40px; height: 40px; border-radius: 12px; } .bl-ecusson .icone { width: 20px; height: 20px; }
@@ -3320,7 +3325,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 }
 .page-flux .flux-classement-bloc { padding: 0; overflow: hidden; margin: 16px 0; }
 .page-flux .cc-h { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 16px 20px 6px; }
-.page-flux .cc-h h2 { margin: 0; font-size: 16px; } .page-flux .cc-h .aide { color: var(--pale); font-size: 12.5px; }
+.page-flux .cc-h h2 { margin: 0; font-size: 16px; } .page-flux .cc-h :is(.aide, .cc-note) { color: var(--pale); font-size: 12.5px; }
 .page-flux .cc-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .page-flux .cc-col { padding: 8px 14px 10px; border-left: 1px solid var(--bord-doux); display: flex; flex-direction: column; min-width: 0; }
 .page-flux .cc-col:nth-child(odd) { border-left: 0; } .page-flux .cc-col:nth-child(n+3) { border-top: 1px solid var(--bord-doux); }
@@ -4318,6 +4323,8 @@ nav.edition .groupe-bascule :is(.fleche, .compteur) { display: none; }
 
 /* Boutons de liens d'une alerte : jamais collés au téléphone (SPEC § 425). */
 .liens-web { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#requetes > p:last-child { margin-bottom: 0; }
+.bl-jeton { margin-top: 12px; } /* ne touche plus « Enregistrer » au téléphone */
 
 /* ---- SPEC § 226.11 : graphiques ---- */
 /* Piste des frises et jauges : un gris visible (avant : --survol, presque
@@ -7121,6 +7128,7 @@ main .carte > table:not([data-cartes]) > * > tr > :is(th, td):first-child { padd
 .cs-filtres { margin: 0 0 12px; flex-wrap: wrap; }
 .cs-export { white-space: nowrap; }
 .cs-bannir { align-items: flex-end; flex-wrap: wrap; }
+@media (max-width: 640px) { .cs-bannir > label:not([hidden]) { flex: 1 0 calc(50% - .3rem); min-width: 0; } .cs-bannir > label:is(:has(> input[name="ip"]), :has(> input[name="raison"]), .case), .cs-bannir > button { flex: 1 0 100%; } .cs-bannir > label > :is(select, input:not([type="checkbox"])) { width: 100%; box-sizing: border-box; } }
 .cs-libre { display: none; }
 form:has(select[name="duree"] option[value="libre"]:checked) .cs-libre { display: inline-flex; }
 @supports not selector(:has(a)) { .cs-libre { display: inline-flex; } }

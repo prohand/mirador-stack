@@ -133,6 +133,16 @@ func Ouvrir(opt Options) (*Moteur, error) {
 	return m, nil
 }
 
+// blocMax : les blocs de 2 h sont regroupés par trois (6 h, 18 h, 54 h…) tant
+// qu'ils ne dépassent pas un dixième de la conservation, comme Prometheus. La
+// bibliothèque seule les laisse à 2 h : 30 jours d'agrégats faisaient 360
+// fichiers, tous ouverts à chaque lecture, et leurs index prenaient autant de
+// place que les mesures (SPEC § 618). Un dixième : les données sont effacées
+// par blocs entiers, donc gardées au plus un dixième de trop.
+func blocMax(retention time.Duration) time.Duration {
+	return min(max(retention/10, 6*time.Hour), 31*24*time.Hour)
+}
+
 func ouvrirBase(dossier string, retention time.Duration, maxOctets int64, retard, rechargement time.Duration,
 	journal *slog.Logger) (*tsdb.DB, error) {
 	if err := os.MkdirAll(dossier, 0o750); err != nil {
@@ -140,6 +150,7 @@ func ouvrirBase(dossier string, retention time.Duration, maxOctets int64, retard
 	}
 	o := tsdb.DefaultOptions()
 	o.RetentionDuration = retention.Milliseconds()
+	o.MaxBlockDuration = blocMax(retention).Milliseconds()
 	o.MaxBytes = maxOctets
 	o.OutOfOrderTimeWindow = retard.Milliseconds()
 	o.OutOfOrderCapMax = HorsOrdreMax
@@ -279,6 +290,13 @@ func (m *Moteur) noterEchec(ctx context.Context) {
 // donnée il y a 24 h »). La fin de la période est donc lue dans la base
 // brute, à partir de là où les agrégats s'arrêtent.
 func (m *Moteur) Interroger(debut, fin int64) (q storage.Querier, agrege bool, err error) {
+	if q, agrege, err = m.choisirBase(debut, fin); err == nil {
+		q = querierPasAPas{q}
+	}
+	return q, agrege, err
+}
+
+func (m *Moteur) choisirBase(debut, fin int64) (q storage.Querier, agrege bool, err error) {
 	limite := m.opt.Maintenant().Add(-m.Reglages().RetentionBrut).UnixMilli()
 	if debut >= limite {
 		// Points bruts partis plus tôt que prévu (plafond de taille, ou

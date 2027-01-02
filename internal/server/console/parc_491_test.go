@@ -4,8 +4,10 @@ package console
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -118,6 +120,89 @@ func TestDisqueEnVeille(t *testing.T) {
 	b.h.avancer(3 * 24 * time.Hour)
 	if l = b.c.lireDisques(t.Context(), b.h.maintenant()); len(l) != 1 {
 		t.Errorf("huit jours après : %+v", l)
+	}
+}
+
+// SPEC § 618 : deux disques du même nom sur deux machines ; celui qui dort ne
+// change rien à celui qui tourne.
+func TestDisqueEnVeilleMemeNom(t *testing.T) {
+	b, serie := bancMesures(t, "nas1", "nas2")
+	lire := func(m, d string, temp float64) {
+		serie(1, "__name__", "smartctl_device_smart_status", "instance", m, "device", d)
+		serie(temp, "__name__", "smartctl_device_temperature", "instance", m, "device", d, "temperature_type", "current")
+		serie(4, "__name__", "smartctl_device_attribute", "instance", m, "device", d, "attribute_name", smartRealloues, "attribute_value_type", "raw")
+		serie(9, "__name__", "smartctl_device_attribute", "instance", m, "device", d, "attribute_name", "Power_Cycle_Count", "attribute_value_type", "raw")
+	}
+	lire("nas1", "sda", 31)
+	lire("nas2", "sdb", 32)
+	b.h.avancer(5 * 24 * time.Hour)
+	lire("nas2", "sda", 40)
+	lire("nas1", "sdb", 41)
+	var vu []string
+	for _, d := range b.c.lireDisques(t.Context(), b.h.maintenant()) {
+		vu = append(vu, fmt.Sprintf("%s/%s dort=%v %v", d.Machine, d.Nom, d.Dort, d.Temp))
+	}
+	slices.Sort(vu)
+	veut := []string{"nas1/sda dort=true -1", "nas1/sdb dort=false 41", "nas2/sda dort=false 40", "nas2/sdb dort=true -1"}
+	if !slices.Equal(vu, veut) {
+		t.Errorf("%q", vu)
+	}
+}
+
+// SPEC § 618 : passé une heure, l'ancien calcul est montré tout de suite et le
+// nouveau se fait derrière ; un calcul raté derrière ne change pas l'ancien.
+func TestTailleVMRefaiteDerriere(t *testing.T) {
+	b, serie := bancMesures(t, "pve1", "web")
+	secondes := 0.0
+	relever := func(n int) {
+		for range n {
+			b.h.avancer(15 * time.Minute)
+			secondes += 900
+			for n, v := range map[string]float64{"info": 1, "en_marche": 1, "coeurs": 2, "cpu_secondes_total": secondes, "memoire_max_octets": 4 * gio} {
+				serie(v, "__name__", "mirador_pve_invite_"+n, "instance", "pve1", "id", "101", "type", "qemu", "nom", "web")
+			}
+			serie(8*gio, "__name__", "node_memory_MemTotal_bytes", "instance", "web")
+			serie(6*gio, "__name__", "node_memory_MemAvailable_bytes", "instance", "web")
+		}
+	}
+	demi := func() int {
+		b.c.tailleVM.mu.Lock()
+		defer b.c.tailleVM.mu.Unlock()
+		return b.c.tailleVM.v.cpu["pve1\x00101"].N
+	}
+	attendre := func() {
+		for range 500 {
+			b.c.derriere.mu.Lock()
+			n := len(b.c.derriere.enCours)
+			b.c.derriere.mu.Unlock()
+			if n == 0 {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Fatal("calcul jamais fini")
+	}
+	relever(10 * 24 * 4)
+	c, secret := b.premierAdmin("admin", mdpAdmin)
+	b.get(c, cheminTailleVM)
+	n := demi()
+	if n < 400 {
+		t.Fatalf("%d demi-heures", n)
+	}
+	relever(8 * 4)
+	c = b.connecter("admin", mdpAdmin, secret) // session fermée après 8 h
+	bon := b.c.lecteur
+	b.c.lecteur = alertes.NouveauLecteur(stockageCasse{b.mesures, "node_memory_MemAvailable_bytes"}, nil)
+	_, corps, _ := b.get(c, cheminTailleVM)
+	pageContient(t, corps, []string{"web"}, []string{"incomplète"})
+	if attendre(); demi() != n {
+		t.Errorf("calcul raté gardé : %d puis %d", n, demi())
+	}
+	b.c.lecteur = bon
+	relever(1)
+	b.get(c, cheminTailleVM)
+	if attendre(); demi() < n+15 {
+		t.Errorf("pas refait : %d puis %d", n, demi())
 	}
 }
 

@@ -12,6 +12,7 @@ import (
 
 	"github.com/prometheus/prometheus/model/labels"
 	"github.com/prometheus/prometheus/promql"
+	"github.com/prometheus/prometheus/promql/parser"
 	"github.com/prometheus/prometheus/storage"
 )
 
@@ -208,6 +209,37 @@ func (l *Lecteur) instant(ctx context.Context, expr string, t time.Time, seriesM
 		return []Echantillon{{Etiquettes: labels.EmptyLabels(), Valeur: v.V}}, nil
 	}
 	return nil, fmt.Errorf("résultat de type %s inattendu", res.Value.Type())
+}
+
+// Series : étiquettes des séries du sélecteur qui ont des points sur [debut,
+// fin]. Les points ne sont pas lus : bien moins cher que last_over_time quand
+// seule la liste compte (SPEC § 618). Précis au morceau de stockage près (deux
+// heures environ).
+func (l *Lecteur) Series(ctx context.Context, selecteur string, debut, fin time.Time) ([]labels.Labels, error) {
+	e, err := AnalyserExpr(selecteur)
+	if err != nil {
+		return nil, err
+	}
+	vs, ok := e.(*parser.VectorSelector)
+	if !ok {
+		return nil, errors.New("liste de séries : sélecteur simple attendu")
+	}
+	liberer, err := l.prendre(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer liberer()
+	q, err := l.donnees.Querier(debut.UnixMilli(), fin.UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	defer q.Close()
+	set := q.Select(ctx, false, &storage.SelectHints{Start: debut.UnixMilli(), End: fin.UnixMilli(), Func: "series"}, vs.LabelMatchers...)
+	var out []labels.Labels
+	for set.Next() {
+		out = append(out, set.At().Labels())
+	}
+	return out, set.Err()
 }
 
 // Plage : courbes de l'expression sur [debut, fin], un point par pas. Le

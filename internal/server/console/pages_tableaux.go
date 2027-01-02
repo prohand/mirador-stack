@@ -672,18 +672,39 @@ func (c *Console) variables(ctx context.Context, t *Tableau, vals map[string]str
 // choixVariable : valeurs proposées par un filtre (label_values), triées.
 // false si la requête échoue (liste inconnue).
 func (c *Console) choixVariable(ctx context.Context, v Variable, vals map[string]string, maintenant time.Time) ([]string, bool) {
-	expr, err := requeteVariable(v.Requete, vals)
-	if err != nil {
+	m := reLabelValues.FindStringSubmatch(v.Requete)
+	if m == nil || c.lecteur == nil {
 		return nil, false
 	}
-	ech, err := c.instant(ctx, expr, maintenant)
-	if err != nil {
-		return nil, false
+	vues := map[string]bool{}
+	if perimetreDe(ctx).coupuresVues() != nil {
+		// Compte limité, et une machine supprimée portait un de ses noms : seules
+		// les dates des points disent à qui est la série (SPEC § 316).
+		expr, err := requeteVariable(v.Requete, vals)
+		if err != nil {
+			return nil, false
+		}
+		ech, err := c.instant(ctx, expr, maintenant)
+		if err != nil {
+			return nil, false
+		}
+		for _, e := range ech {
+			vues[e.Etiquettes.Get(m[2])] = true
+		}
+	} else {
+		// Liste seulement : aucune valeur n'est lue (SPEC § 618).
+		series, err := c.lecteur.Series(ctx, substituer(m[1], vals, time.Minute, time.Hour), maintenant.Add(-unJour), maintenant)
+		noterLecture(ctx, err)
+		if err != nil {
+			return nil, false
+		}
+		for _, e := range series {
+			vues[e.Get(m[2])] = true
+		}
 	}
-	nomEtq := reLabelValues.FindStringSubmatch(v.Requete)[2]
 	var choix []string
-	for _, e := range ech {
-		if x := e.Etiquettes.Get(nomEtq); x != "" && reValeurVariable.MatchString(x) && essais.TexteSansSecret(x) == x {
+	for x := range vues {
+		if x != "" && reValeurVariable.MatchString(x) && essais.TexteSansSecret(x) == x {
 			choix = append(choix, x)
 		}
 	}

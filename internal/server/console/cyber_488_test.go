@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/cyber"
 )
@@ -200,5 +201,14 @@ func TestMessageRapport(t *testing.T) {
 	b.c.direRapport(ctx, premier)
 	if len(envois) != 1 {
 		t.Error("réglage coupé, et envoyé")
+	}
+}
+
+// SPEC § 619 : une attaque sans exemple gardé n'affiche pas de point à la fin.
+func TestTexteChronoSansExemple(t *testing.T) {
+	for detail, veut := range map[string]string{"": "autres attaques", "sql": "injection SQL", "sql · /a?id=": "injection SQL · /a?id=", " · /b": "autres · /b"} {
+		if v := texteChrono(i18n.FR, cyber.Evenement{Type: cyber.WebAttaque, Detail: detail}); v != veut {
+			t.Errorf("%q : %q, attendu %q", detail, v, veut)
+		}
 	}
 }

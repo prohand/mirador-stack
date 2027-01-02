@@ -83,6 +83,18 @@ func ficheMachine(l i18n.Langue, nom string) template.HTML {
 
 func nomDomaine(nom string) template.HTML { return lienNom(lienDomaine(nom), nom) }
 
+// valeurEtiquette : valeur d'une étiquette d'alerte, avec le lien vers la
+// fiche de ce qu'elle nomme (un nom sans fiche redevient du texte à l'envoi).
+func valeurEtiquette(e etiquette) template.HTML {
+	switch e.Nom {
+	case "instance", "machine", "host", "collecteur":
+		return nomMachine(e.Valeur)
+	case "domaine":
+		return nomDomaine(e.Valeur)
+	}
+	return avecFiches(e.Valeur)
+}
+
 // garderNoms : enlève les liens dont la fiche n'existe pas. connus : adresses
 // des fiches ; lue seulement si la page a de ces liens. nil : aucun lien.
 func garderNoms(page []byte, connus func(domaine bool) map[string]bool) []byte {

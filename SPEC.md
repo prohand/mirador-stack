@@ -2239,3 +2239,62 @@ Avant, les maintenances, dépendances, réglages d'agent et modèles d'un groupe
 **Choix** : un compte limité à ce groupe garde sa limite, car un périmètre vidé lui montrerait tout le parc. Pour un site, rien n'est supprimé avec lui : des équipements sans agent peuvent encore en dépendre. **Limites** : pas de retour en arrière d'un clic ; le journal d'audit garde le contenu de chaque élément supprimé, pour le refaire à la main. **Menaces** : réservé aux administrateurs ; tout se fait en une fois ou pas du tout, après un contrôle dans la même opération ; mots de passe masqués dans le journal. **Coût** : quelques lectures à la suppression seulement ; aucune migration, rien pour l'agent. **Tests** : `TestGroupeSupprimeAvecSesReglages`.
 
 **Aussi dans cette PR** : dans l'inventaire du tableau « Proxmox VE », une VM suivie par un agent mène à sa fiche ; sur la page d'une alerte, l'adresse du titre « Requêtes de … » aussi (oublis des § 562 et 563). L'essai des navigateurs ne lisait que trois tableaux de bord, pris au hasard de l'ordre d'arrivée ; il les lit tous maintenant.
+
+## 618. Pages rapides sur un gros parc (demande du 02/01) **[À valider]**
+
+« Inventaire, taille des VM est longue à s'ouvrir », puis « Optimise tout pour un gros parc ». Mesuré d'abord, sur un parc inventé : 300 machines, 400 VM, 300 disques, 900 conteneurs, 150 sondes, 30 jours de mesures.
+
+- **Fichiers de mesures regroupés.** La vraie cause : ils restaient par morceaux de 2 h, soit 360 fichiers pour 30 jours, tous ouverts à chaque lecture. Ils sont maintenant regroupés (6 h pour les mesures fines, 54 h pour les agrégées, avec les durées par défaut), comme le fait Prometheus. Rien ne change dans les mesures.
+- **Lecture pas à pas.** Une courbe de 30 jours avance d'un point au suivant, au lieu de rechercher sa place dans tous les fichiers à chaque pas.
+- **Disques** : seuls les 5 attributs utiles sont lus, et la semaine passée n'est relue que pour les disques endormis.
+- **Filtres des tableaux de bord** : seuls les noms sont lus, plus les valeurs.
+- **Ancien résultat montré tout de suite** : Taille des VM (passé 1 h, pendant 24 h) et « plein dans 12 j » (passé 10 min, pendant 3 h). Le nouveau se calcule derrière, pour l'ouverture suivante.
+
+| Page, première ouverture | Avant | Après |
+|---|---|---|
+| Taille des VM | 25,4 s | 1,7 s |
+| Rapport du mois | 3,2 s | 0,1 s |
+| Disques | 2,6 s | 0,13 s |
+| Bande passante, 7 jours | 2,6 s | 0,9 s |
+| Liste des tableaux de bord | 0,45 s | 0,23 s |
+| Vue d'ensemble | 0,85 s | 0,8 s |
+| Tableau Serveurs Linux | 0,9 s | 1,0 s |
+
+Les deux dernières gagnent surtout ensuite : avant, l'attente revenait toutes les 10 min (calcul « plein dans 12 j ») ; maintenant il se fait derrière. Les autres pages s'ouvraient déjà en moins de 0,5 s.
+
+**Choix** : un dixième de la durée gardée au plus par fichier, 6 h au moins. Les données sont effacées par fichiers entiers : elles restent donc au plus un dixième de temps en trop, jamais en moins.
+
+**Limites**
+- Au premier démarrage, l'existant est regroupé en fond : 40 s de travail pour ce gros parc, bien moins pour un petit.
+- Un changement de durée de conservation agit tout de suite ; la taille des fichiers suit au redémarrage suivant.
+- Avec un plafond de taille, les mesures agrégées partent par morceaux de 54 h au lieu de 2 h.
+- Juste après un redémarrage, la première ouverture de Taille des VM attend encore le calcul.
+
+**Menaces** : les limites de lecture (points, séries, 10 s, places par compte) ne changent pas. Un compte limité garde son périmètre, y compris dans les calculs faits derrière ; si une machine supprimée portait un de ses noms, ses filtres sont lus comme avant, avec les dates. Un même calcul ne tourne qu'une fois à la fois, 2 min au plus.
+
+**Coût** : mémoire prise pour ouvrir toutes les pages, 2,1 Go en tout au lieu de 20 Go. Disque : mesures agrégées, 452 Mo au lieu de 871 ; mesures fines, 360 Mo au lieu de 430. Écritures en plus : chaque mesure est réécrite 2 à 3 fois, 100 à 150 Mo par jour pour ce parc (calculé). Regroupement : 171 Mo de mémoire au plus fort. Aucune migration, rien pour l'agent.
+
+**Tests** : `TestBlocsRegroupes`, `TestBlocMax`, `TestLecturePasAPas`, `TestDisqueEnVeilleMemeNom`, `TestTailleVMRefaiteDerriere`. Mesure à refaire à la main : `MESURE_GROS=300 go test ./internal/server/ -run 'TestMesureGrosParc$' -v`.
+
+## 619. Fiche d'une adresse IP au téléphone (retour du 02/01) **[À valider]**
+
+- **Boutons rangés** : deux par ligne, de même largeur ; « Bloquer » en couleur, sur toute la largeur. Avant, chacun était sur sa ligne, sans espace.
+- **Durée** : « Auto : 7, 30 puis 90 jours », qui tient dans le champ. Le détail reste dans la bulle.
+- **Date de fin du blocage et auteur** : toujours affichés, même avec les textes d'aide cachés.
+- **CrowdSec** : champs sur toute la largeur.
+- Espace entre la recherche et la période ; plus de « › » seul devant un message, ni de « · » après une attaque sans exemple.
+
+**Menaces** : aucune nouvelle, mêmes formulaires et mêmes droits. **Coût** : quelques lignes de style. **Tests** : `TestTexteChronoSansExemple` ; adresse bloquée, à confirmer, libre et bannie regardées à 390, 768 et 1400 px.
+
+**Aussi dans cette PR** : sur la page d'une alerte, le nom du collecteur ou du domaine mène à sa fiche (`TestAlerteLienCollecteur`).
+
+## 620. Page d'une alerte : boutons rangés, requêtes en une phrase (02/01) **[À valider]**
+
+Demande du 02/01, avec une capture d'une alerte « Attaques web » : « optimise ici ».
+
+- **Avant** : quatre rangées de boutons, les logs et l'adresse en double dans le bloc « Requêtes », trois phrases pour dire que les pages ne sont pas gardées, dont une fausse (« supprimées après 7 jours » alors qu'il y en avait trop d'un coup).
+- **Maintenant** : une rangée d'actions (Acquitter, Silence, Régler, Vérifier), puis une rangée de liens (logs, requêtes de l'adresse, « Bloquer l'adresse », chronologie, graphique), chacun une seule fois.
+- **Bloc « Requêtes »** : sans page gardée, une seule phrase avec le nombre et la vraie raison.
+- **Cherché ailleurs** (5 161 pages au téléphone) : quatre informations étaient cachées avec les textes d'aide, comme la fin du blocage du § 619. Elles restent visibles : dernier relevé de l'IPAM, date des listes CrowdSec, auteur d'une note de domaine, période et nombre des classements de flux. « Nouvelle adresse de lecture » ne touche plus « Enregistrer ».
+- **Coût, menaces** : aucun calcul ni donnée en plus. « Bloquer l'adresse » reste réservé à l'administrateur et ouvre la fiche, où le blocage se confirme.
+- **Essais** : `TestRequetesAlerte` (raison juste, lien une seule fois).
