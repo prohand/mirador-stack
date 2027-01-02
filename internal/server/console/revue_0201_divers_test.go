@@ -7,9 +7,12 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/stockage"
 	"mirador-stack/internal/server/stockage/journaux"
+	"mirador-stack/internal/server/taches"
 )
 
 // Logs en direct (revue du 02/01/2027) : deux lignes identiques à la même
@@ -74,5 +77,24 @@ func TestGroupeSupprimeEncoreVise(t *testing.T) {
 	}
 	if p := envoyer("supprimer", "caisses"); !strings.Contains(p, "des réglages visent encore « caisses »") {
 		t.Error("rien ne dit que la maintenance reste")
+	}
+}
+
+// Dossier de reprise : la copie la plus récente d'abord, sauvegardes faites par
+// la machine elle-même comprises.
+func TestRepriseCopieLaPlusRecenteDabord(t *testing.T) {
+	b := nouveauBanc(t)
+	m := b.h.maintenant()
+	det := map[string]*taches.Detectee{}
+	for nom, age := range map[string]time.Duration{"restic-a": 72 * time.Hour, "restic-b": time.Hour} {
+		d := &taches.Detectee{Machine: "nas", Source: "systemd", Nom: nom + ".service", Releve: taches.Releve{Fin: m.Add(-age)}}
+		det[d.Cle()] = d
+	}
+	l, err := b.c.copiesParNom(context.Background(), &req{t: m, l: i18n.FR}, det, func(t time.Time) string { return t.Format("02/01") })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := l["nas"]; len(c) != 2 || !strings.Contains(c[0].Ou, "restic-b") {
+		t.Errorf("copies : %+v", c)
 	}
 }

@@ -196,7 +196,8 @@ Réglages › Page de statut, où vous choisissez son titre et cochez les applic
 
 Pour chaque application, on y voit :
 
-- Son état du moment : « Fonctionne », « Perturbé » ou « En panne ».
+- Son état du moment : « Fonctionne », « Perturbé » ou « En panne » ; « État inconnu » si Mirador n'a aucune mesure
+  depuis 15 minutes et aucune alerte en cours pour elle.
 - Sa disponibilité sur 90 jours, avec une barre par jour.
 - Les incidents des 14 derniers jours.
 
