@@ -2,7 +2,7 @@
   "prefetch": [
     {
       "source": "document",
-      "where": { "selector_matches": ":is(a[href^='/'], a[href^='?']):not([href^='//'], [href^='/login'], [href^='/logout'], [href^='/first-admin'], [href^='/setup'], [href^='/account/oidc'], [href^='/data/'], [href^='/fragments/'], [href^='/static/'], [href^='/mirador-health'], [href^='/logs/stream'], [href^='/audit.csv'], [href^='/mail.csv'], [href^='/settings/backups/download/'], [href^='/machines/msi'], [href^='/explorer/data'], [href^='/wall'], [href*='/live'], [href*='/export'], [data-sans-prechargement], [download], [target], [rel~=nofollow])" },
+      "where": { "selector_matches": ":is(a[href^='/'], a[href^='?']):not([href^='//'], [href^='/login'], [href^='/logout'], [href^='/first-admin'], [href^='/setup'], [href^='/account/oidc'], [href^='/data/'], [href^='/fragments/'], [href^='/static/'], [href^='/mirador-health'], [href^='/logs/stream'], [href^='/audit.csv'], [href^='/mail.csv'], [href^='/settings/backups/download/'], [href^='/machines/msi'], [href^='/explorer/data'], [href^='/wall'], [href*='/live'], [href*='/export'], [data-sans-prechargement], [download], [target], [rel~=nofollow], :is([data-vivant], [data-rafraichir], [data-recharger], [data-flux-fil], [data-rq-lignes], [data-twd], [data-bpd], [data-logs-table], [data-ad], #sr-direct) a)" },
       "eagerness": "moderate"
     }
   ]

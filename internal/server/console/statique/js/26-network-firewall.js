@@ -160,7 +160,7 @@
     if (document.hidden) { return; }
     var s = Math.max(0, Math.floor((Date.now() - derniere) / 1000));
     ilya.textContent = dureeTexte(s);
-    barre.style.width = Math.min(100, 100 * s / periode) + "%"; // CSSOM : permis par la CSP
+    barre.style.transform = "scaleX(" + Math.min(1, s / periode) + ")"; // CSSOM : permis par la CSP
   }
   document.addEventListener("mirador:fragment", function () { derniere = Date.now(); tic(); });
   setInterval(tic, 1000);
