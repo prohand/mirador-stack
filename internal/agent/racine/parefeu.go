@@ -96,7 +96,14 @@ func lirePareFeu(prog programmes) (*PareFeu, error) {
 			if errors.Is(errIpt, errAbsent) && errors.Is(err, errAbsent) {
 				return pf, nil // aucun outil : politique « AUCUNE », alerte voulue
 			}
+			if errors.Is(errIpt, errAbsent) {
+				return nil, err
+			}
 			return nil, errIpt
+		} else if !pf.Restrictif() && !errors.Is(err, errAbsent) {
+			// iptables laisse tout passer, mais nft est là et ne se lit pas : il
+			// bloque peut-être. Inconnu, jamais « ACCEPT » (SPEC § 625).
+			return nil, err
 		}
 	}
 	return pf, nil
@@ -121,7 +128,7 @@ func lireIPv6(prog programmes, nft func() ([]byte, error)) *PolitiqueIP {
 		if n, pol := analyserNft(rs, "ip6"); pol != "" {
 			p.Outil, p.Politique, p.Regles = "nftables", pol, n
 		}
-	case errIpt != nil && !(errors.Is(errIpt, errAbsent) && errors.Is(err, errAbsent)):
+	case !errors.Is(err, errAbsent) || errIpt != nil && !errors.Is(errIpt, errAbsent):
 		return nil // un outil présent mais illisible : inconnu
 	}
 	return p
@@ -156,9 +163,17 @@ func journalIptables(sortie []byte, pf *PareFeu) {
 	}
 }
 
+// lignesNft : une règle peut porter des milliers de ports sur une seule ligne ;
+// coupée là, la lecture perdrait tout ce qui suit.
+func lignesNft(b []byte) *bufio.Scanner {
+	sc := bufio.NewScanner(bytes.NewReader(b))
+	sc.Buffer(nil, tailleMaxSortie)
+	return sc
+}
+
 // journalNft : instructions « log » de « nft list ruleset ».
 func journalNft(rs []byte, pf *PareFeu) {
-	sc := bufio.NewScanner(bytes.NewReader(rs))
+	sc := lignesNft(rs)
 	for sc.Scan() {
 		l := strings.TrimSpace(sc.Text())
 		if strings.HasPrefix(l, "table inet firewalld") || strings.HasPrefix(l, "table ip firewalld") {
@@ -372,7 +387,7 @@ func analyserNft(ruleset []byte, famille string) (regles int, politique string) 
 	}
 	finTable()
 	dansTable, dansChaine, estInput, chaine := false, false, false, ""
-	sc := bufio.NewScanner(bytes.NewReader(ruleset))
+	sc := lignesNft(ruleset)
 	for sc.Scan() {
 		ligne := strings.TrimSpace(sc.Text())
 		if m := reTableFamille.FindStringSubmatch(ligne + " "); m != nil && !strings.HasPrefix(sc.Text(), "\t") {
