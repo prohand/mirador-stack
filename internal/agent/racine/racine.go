@@ -122,7 +122,8 @@ func Executer(cfg config.Agent, maintenant time.Time) error {
 	} else {
 		cfg.FichiersAjout = nil
 	}
-	r := Mesurer(cfg, maintenant, precedent, programmesReels())
+	debut, prog := time.Now(), programmesReels()
+	r := mesurerVite(cfg, maintenant, precedent, prog)
 	if disques, err := lireDisquesVM(); err != nil {
 		r.Erreurs = append(r.Erreurs, "disques des VM : "+err.Error())
 	} else if disques != nil {
@@ -156,16 +157,56 @@ func Executer(cfg config.Agent, maintenant time.Time) error {
 	if err := Ecrire(cfg.FichierRoot, r); err != nil {
 		return err
 	}
+	// Ce qui peut attendre un disque muet ou un partage réseau mort : après, le
+	// reste est déjà servi (SPEC § 625).
+	if mesurerLent(r, cfg, maintenant, prog) {
+		if err := Ecrire(cfg.FichierRoot, r); err != nil {
+			return err
+		}
+	}
 	// Disques en dernier (SPEC § 519) : la lecture peut durer deux minutes, le
-	// reste est déjà servi. Pas au premier passage après un démarrage.
-	if !cfg.PlaceDisque || precedent == nil {
+	// reste est déjà servi. Pas au premier passage après un démarrage, ni si ce
+	// passage a déjà trop duré : systemd l'arrête au bout de cinq minutes.
+	if !cfg.PlaceDisque || precedent == nil || time.Since(debut) > dureeAvantPlace {
 		return nil
 	}
 	return mesurerPlaces(r, maintenant, func() error { return Ecrire(cfg.FichierRoot, r) })
 }
 
-// Mesurer fait les mesures avec les programmes donnés (remplacés dans les tests).
+// dureeAvantPlace : avec les deux minutes de la lecture des disques, le passage
+// tient dans les cinq minutes de systemd (TimeoutStartSec).
+const dureeAvantPlace = 150 * time.Second
+
+// Mesurer fait toutes les mesures avec les programmes donnés (remplacés dans les tests).
 func Mesurer(cfg config.Agent, maintenant time.Time, precedent *Resultat, prog programmes) *Resultat {
+	r := mesurerVite(cfg, maintenant, precedent, prog)
+	mesurerLent(r, cfg, maintenant, prog)
+	return r
+}
+
+// mesurerLent : SMART et datastores PBS. Faux : rien de nouveau à écrire.
+func mesurerLent(r *Resultat, cfg config.Agent, maintenant time.Time, prog programmes) bool {
+	nouveau := false
+	if cfg.Smart && (r.SmartLu.IsZero() || maintenant.Sub(r.SmartLu) >= periodeSmart) {
+		disques, err := lireSmart(prog)
+		if err != nil {
+			r.Erreurs = append(r.Erreurs, "smart : "+err.Error())
+		}
+		r.Smart, r.SmartLu, nouveau = disques, maintenant.UTC(), true
+	}
+	// Datastores PBS (SPEC § 198 ; rien hors PBS : configuration absente).
+	pbs, err := lireDatastoresPBS()
+	if err != nil {
+		r.Erreurs = append(r.Erreurs, "datastores PBS : "+err.Error())
+	}
+	nouveau = nouveau || err != nil || pbs != nil || r.PBS != nil
+	r.PBS = pbs
+	return nouveau
+}
+
+// mesurerVite : tout le reste. SMART et PBS gardent leur mesure précédente en
+// attendant mesurerLent.
+func mesurerVite(cfg config.Agent, maintenant time.Time, precedent *Resultat, prog programmes) *Resultat {
 	r := &Resultat{Version: version.Version, Format: FormatAssistant, Horodatage: maintenant.UTC()}
 	if cfg.PareFeu {
 		pf, err := lirePareFeu(prog)
@@ -175,16 +216,11 @@ func Mesurer(cfg config.Agent, maintenant time.Time, precedent *Resultat, prog p
 			r.PareFeu = pf
 		}
 	}
-	if cfg.Smart {
-		if precedent != nil && !precedent.SmartLu.IsZero() && maintenant.Sub(precedent.SmartLu) < periodeSmart {
+	if precedent != nil {
+		if cfg.Smart {
 			r.Smart, r.SmartLu = precedent.Smart, precedent.SmartLu
-		} else {
-			disques, err := lireSmart(prog)
-			if err != nil {
-				r.Erreurs = append(r.Erreurs, "smart : "+err.Error())
-			}
-			r.Smart, r.SmartLu = disques, maintenant.UTC()
 		}
+		r.PBS = precedent.PBS
 	}
 	if len(cfg.Certificats) > 0 || len(cfg.CertificatsAjout) > 0 {
 		r.Certificats = lireCertificats(cfg.Certificats, cfg.CertificatsAjout)
@@ -201,12 +237,6 @@ func Mesurer(cfg config.Agent, maintenant time.Time, precedent *Resultat, prog p
 	}
 	// Sauvegardes et tâches Proxmox (rien hors Proxmox : fichiers absents).
 	r.Taches = lireTachesProxmox()
-	// Datastores PBS (SPEC § 198 ; rien hors PBS : configuration absente).
-	pbs, err := lireDatastoresPBS()
-	if err != nil {
-		r.Erreurs = append(r.Erreurs, "datastores PBS : "+err.Error())
-	}
-	r.PBS = pbs
 	// Hyperviseurs Linux (SPEC § 214.10 ; rien sans eux : dossiers et
 	// sockets absents).
 	hv, errs := lireHyperviseurs(context.Background())

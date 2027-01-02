@@ -4,10 +4,12 @@ package racine
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // Disque : état SMART d'un disque, réduit à ce que les règles et dashboards
@@ -47,8 +49,42 @@ var reVeille = regexp.MustCompile(`(?i)standby|sleep`)
 // Le nom de périphérique doit être un chemin sous /dev.
 var reDisque = regexp.MustCompile(`^/dev/[A-Za-z0-9/_-]+$`)
 
+// Un disque muet fait attendre smartctl, parfois sans que root puisse l'arrêter.
+// Plusieurs (carte ou boîtier en panne) bloquaient tout le passage : SMART a donc
+// un temps à lui, et un disque muet ne prend pas celui des autres (SPEC § 625).
+var (
+	delaiDisque = 30 * time.Second
+	delaiSmart  = 90 * time.Second // tous les disques
+)
+
+var errMuet = errors.New("pas de réponse")
+
+// auPlus : f, ou errMuet si elle n'a pas fini à temps. Elle est alors laissée là :
+// un appel bloqué dans le noyau ne s'arrête pas, il finit avec l'assistant.
+func auPlus[T any](d time.Duration, f func() (T, error)) (T, error) {
+	type reponse struct {
+		v   T
+		err error
+	}
+	fini := make(chan reponse, 1)
+	go func() {
+		v, err := f()
+		fini <- reponse{v, err}
+	}()
+	fin := time.NewTimer(d)
+	defer fin.Stop()
+	select {
+	case x := <-fini:
+		return x.v, x.err
+	case <-fin.C:
+		var rien T
+		return rien, fmt.Errorf("%w en %s", errMuet, d.Round(time.Second))
+	}
+}
+
 func lireSmart(prog programmes) ([]Disque, error) {
-	sortie, err := prog.smartScan()
+	fin := time.Now().Add(delaiSmart)
+	sortie, err := auPlus(delaiSmart, prog.smartScan)
 	if err != nil {
 		return nil, err
 	}
@@ -70,6 +106,7 @@ func lireSmart(prog programmes) ([]Disque, error) {
 	}
 	var disques []Disque
 	var premiereErreur error
+	sautes := 0
 	for i, d := range scan.Devices {
 		if i >= maxDisques {
 			break
@@ -77,7 +114,14 @@ func lireSmart(prog programmes) ([]Disque, error) {
 		if !reDisque.MatchString(d.Name) || (d.Type != "" && !reTypeSmart.MatchString(d.Type)) {
 			continue
 		}
-		brut, err := prog.smartDisque(d.Name, d.Type)
+		reste := time.Until(fin)
+		if reste <= 0 {
+			if sautes++; premiereErreur == nil {
+				premiereErreur = errMuet
+			}
+			continue
+		}
+		brut, err := auPlus(min(reste, delaiDisque), func() ([]byte, error) { return prog.smartDisque(d.Name, d.Type) })
 		if err != nil {
 			if premiereErreur == nil {
 				premiereErreur = fmt.Errorf("%s : %w", d.Name, err)
@@ -95,6 +139,9 @@ func lireSmart(prog programmes) ([]Disque, error) {
 			disque.Nom += "_" + strings.NewReplacer("+", "_", ",", "_").Replace(d.Type) // 0_megaraid_2
 		}
 		disques = append(disques, disque)
+	}
+	if sautes > 0 {
+		premiereErreur = fmt.Errorf("%w (%d disque(s) pas interrogé(s), temps épuisé)", premiereErreur, sautes)
 	}
 	return disques, premiereErreur
 }

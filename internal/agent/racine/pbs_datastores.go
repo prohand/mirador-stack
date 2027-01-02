@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -132,7 +133,16 @@ func texteSur(s string, max int) bool {
 	return true
 }
 
-// lireDatastoresPBS : rien hors d'un PBS (fichier absent).
+// Un datastore sur un partage réseau mort ne répond jamais (SPEC § 625) : sa place
+// est demandée d'abord, c'est elle qui le dit vite. Puis les groupes, longs à
+// lire sur un gros disque lent.
+var (
+	delaiPlacePBS   = 10 * time.Second // par datastore
+	delaiGroupesPBS = 2 * time.Minute  // en tout
+)
+
+// lireDatastoresPBS : rien hors d'un PBS (fichier absent). Un datastore muet est
+// rendu sans sa place ni ses groupes, comme un datastore illisible.
 func lireDatastoresPBS() ([]DatastorePBS, error) {
 	b, err := lireBorne(configDatastoresPBS, tailleConfigPBS)
 	if err != nil {
@@ -142,24 +152,54 @@ func lireDatastoresPBS() ([]DatastorePBS, error) {
 		return nil, err
 	}
 	var out []DatastorePBS
-	reste := MaxGroupesPBS
+	reste, fin := MaxGroupesPBS, time.Now().Add(delaiGroupesPBS)
+	var muets []string
 	s3 := datastoresS3(b)
 	for _, d := range lireConfigDatastores(b) {
 		if len(out) >= MaxDatastoresPBS {
 			break
 		}
 		ds := DatastorePBS{Nom: d[0], S3: s3[d[0]]}
-		ds.Total, ds.Libre = placeDossier(d[1])
+		p, err := auPlus(min(delaiPlacePBS, time.Until(fin)), func() ([2]uint64, error) {
+			t, l := placePBS(d[1])
+			return [2]uint64{t, l}, nil
+		})
+		if err != nil {
+			muets, out = append(muets, d[0]), append(out, ds)
+			continue
+		}
+		ds.Total, ds.Libre = p[0], p[1]
 		// Racine fermée sur le datastore (SPEC § 274) : un dossier changé en
 		// lien pendant la lecture ne fait plus lire ailleurs par root.
-		if r, err := os.OpenRoot(d[1]); err == nil {
-			ds.Groupes, ds.Tronque = groupesPBS(r, ".", "", 0, &reste)
-			_ = r.Close()
+		// reste est une copie : une lecture abandonnée ne touche plus à rien.
+		type lecture struct {
+			groupes []GroupePBS
+			tronque bool
+			reste   int
+		}
+		g, err := auPlus(time.Until(fin), func() (x lecture, err error) {
+			x.reste = reste
+			if r, err := os.OpenRoot(d[1]); err == nil {
+				x.groupes, x.tronque = groupesPBS(r, ".", "", 0, &x.reste)
+				_ = r.Close()
+			}
+			return x, nil
+		})
+		if err != nil {
+			muets = append(muets, d[0])
+		} else {
+			ds.Groupes, ds.Tronque, reste = g.groupes, g.tronque, g.reste
 		}
 		out = append(out, ds)
 	}
+	if len(muets) > 0 {
+		return out, fmt.Errorf("%w : %s", errMuet, strings.Join(muets, ", "))
+	}
 	return out, nil
 }
+
+// placePBS : remplacée dans les tests.
+var placePBS = placeDossier
 
 // typesGroupePBS : types de groupes de PBS.
 var typesGroupePBS = []string{"vm", "ct", "host"}
