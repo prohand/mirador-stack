@@ -90,7 +90,7 @@ type filtreSur struct{ Texte, ToutVoir string }
 
 func (c *Console) pageAlertes(q *req) {
 	v := q.r.URL.Query()
-	f := alertes.Filtre{Regle: v.Get("regle"), Machine: v.Get("machine"), Gravite: v.Get("gravite"), Limite: 100,
+	f := alertes.Filtre{Regle: v.Get("regle"), Machine: nomActuel(c.anciensNoms(), v.Get("machine")), Gravite: v.Get("gravite"), Limite: 100,
 		Sonde: v.Get("sonde"), Application: v.Get("application"), Conteneur: v.Get("conteneur")}
 	// Chiffre « 7 jours » de la page Règles (SPEC § 564) : la liste ouverte
 	// montre les mêmes alertes.
@@ -103,10 +103,7 @@ func (c *Console) pageAlertes(q *req) {
 		f.Apres, _ = strconv.ParseInt(v.Get("apres"), 10, 64)
 	}
 	if p := perimetreDe(q.r.Context()); p != nil { // compte limité (SPEC § 176)
-		f.Machines, f.Coupures = p.noms, p.coupuresVues()
-		if f.Machines == nil {
-			f.Machines = []string{}
-		}
+		f.Machines, f.Coupures = p.nomsHistorique(), p.coupuresVues()
 		if f.Machine != "" && !p.voit(f.Machine) {
 			f.Machines = []string{}
 		}

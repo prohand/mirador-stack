@@ -112,8 +112,9 @@ func (c *Console) annotationsMachine(ctx context.Context, instance string, debut
 	out := &annotationsCourbe{}
 	// Alertes de la machine.
 	if as, err := alertes.HistoriquePeriode(ctx, c.db, debut, fin, 2000); err == nil {
+		noms := c.nomsDe(instance) // avec ses anciens noms, comme la courbe
 		for _, a := range as {
-			if a.Machine() != instance || !p.voitAlerte(&a) {
+			if !slices.Contains(noms, a.Machine()) || !p.voitAlerte(&a) {
 				continue
 			}
 			f := a.Fin

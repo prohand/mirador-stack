@@ -99,7 +99,7 @@ func (c *Console) frise(ctx context.Context, lg i18n.Langue, periode string, t t
 	parRegle := map[string]*regleBruyante{}
 	machinesRegle := map[string]map[string]bool{}
 	for _, a := range as {
-		m := a.Machine()
+		m := nomActuel(c.anciensNoms(), a.Machine()) // machine renommée : une seule ligne
 		if m == "" {
 			m = sansMachineFrise
 		}

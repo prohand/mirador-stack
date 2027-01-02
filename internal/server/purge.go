@@ -5,6 +5,7 @@ package server
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"time"
 
 	"mirador-stack/internal/server/trafic"
@@ -50,6 +51,11 @@ func purgerTables(ctx context.Context, db *sql.DB, t time.Time, hist, donnees ti
 			AND id != (SELECT coalesce(max(id), 0) FROM sauvegardes WHERE statut = 'ok')`, []any{avant}},
 		// Ancien nom d'une machine renommée : oublié quand plus aucune
 		// donnée ne le porte (sinon chaque graphique le cherchait encore).
+		// Le nom redevient libre : ce qui reste écrit dessous (alertes gardées
+		// plus longtemps) n'est pas à la prochaine machine qui le prendra
+		// (flotte.CoupuresNoms, revue du 02/01).
+		{`INSERT INTO noms_supprimes(nom, le) SELECT nom, jusqu_a * 1000 FROM noms_anciens WHERE jusqu_a < ?
+			ON CONFLICT (nom) DO UPDATE SET le = max(le, excluded.le)`, []any{t.Add(-donnees).Unix()}},
 		{`DELETE FROM noms_anciens WHERE jusqu_a < ?`, []any{t.Add(-donnees).Unix()}},
 		// Bande passante par adresse (demande du 30/11) : détail par minute
 		// 26 h, agrégats par heure 30 j (durées propres, indépendantes des
@@ -69,6 +75,9 @@ func purgerTables(ctx context.Context, db *sql.DB, t time.Time, hist, donnees ti
 		res, err := db.ExecContext(ctx, r.sql, r.args...)
 		if err != nil {
 			return total, err
+		}
+		if strings.HasPrefix(r.sql, "INSERT") {
+			continue // rien de retiré
 		}
 		n, _ := res.RowsAffected()
 		total += n
