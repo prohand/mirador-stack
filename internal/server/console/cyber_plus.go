@@ -515,8 +515,10 @@ func (c *Console) courbesCyber(ctx context.Context, t time.Time) (ssh, flux cour
 // --- Résumé de la semaine -----------------------------------------------------------------
 
 // ligneResumeSecurite : points graves en ce moment, connexions SSH ratées et
-// changements de la semaine. Vide s'il n'y a rien à dire.
+// changements de la semaine. Vide s'il n'y a rien à dire ; une lecture ratée est
+// dite, elle compterait pour zéro point (SPEC § 625).
 func (c *Console) ligneResumeSecurite(ctx context.Context, debut, fin time.Time, l i18n.Langue) string {
+	ctx, lectures := suivreLectures(ctx)
 	var parts []string
 	ajouter := func(n int, texte string) {
 		if n > 0 {
@@ -530,6 +532,9 @@ func (c *Console) ligneResumeSecurite(ctx context.Context, debut, fin time.Time,
 	ajouter(ssh.Total, "connexion(s) SSH ratée(s)")
 	if _, n, err := c.refusConsole(ctx, debutAttaques(true, fin), fin, ""); err == nil && n >= 10 { // moins : fautes de frappe
 		ajouter(n, "connexion(s) ratée(s) à Mirador")
+	}
+	if lectures.ratee.Load() {
+		parts = append(parts, i18n.T(l, "une partie n'a pas pu être lue"))
 	}
 	if len(parts) == 0 {
 		return ""

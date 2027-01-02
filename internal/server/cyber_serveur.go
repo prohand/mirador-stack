@@ -319,7 +319,7 @@ func (s *Serveur) ajoutsTraces(ctx context.Context, lire func(expr string) ([]al
 	vus, par := map[[3]string]bool{}, map[string]int{}
 	for _, x := range l {
 		k := [3]string{x.Machine, x.Genre, x.Detail()}
-		if vus[k] || accepte(x.Cle()) || par[x.Machine] >= maxSeriesMachine {
+		if vus[k] || accepte(x) || par[x.Machine] >= maxSeriesMachine {
 			continue // même programme sous deux comptes : une seule série
 		}
 		vus[k] = true

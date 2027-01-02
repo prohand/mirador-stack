@@ -10,6 +10,7 @@ import (
 
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/cyber"
+	"mirador-stack/internal/server/heuresure"
 )
 
 // Traces de piratage (SPEC § 512) : un point par chose vue, avec quoi
@@ -96,11 +97,15 @@ func (c *Console) suidPasCherches(ctx context.Context, t time.Time) groupeCyber 
 	return g
 }
 
-// TracesAcceptees : clés (cyber.Trace.Cle) marquées « C'est voulu », pour ne
-// pas alerter.
-func TracesAcceptees(ctx context.Context, db *sql.DB) (func(cle string) bool, error) {
+// TracesAcceptees : traces marquées « C'est voulu », pour ne pas alerter. Comme
+// dans la page, y compris après un renommage de la machine (SPEC § 625).
+func TracesAcceptees(ctx context.Context, db *sql.DB) (func(cyber.Trace) bool, error) {
 	var l []pointAccepte
 	_, err := lireJSONReglage(ctx, db, cleCyberAcceptes, &l)
-	m := clesAcceptees(encoreAcceptes(l, time.Now()))
-	return func(cle string) bool { return m[coupeCle(cle)] }, err
+	l = encoreAcceptes(l, heuresure.Maintenant())
+	m := clesAcceptees(l)
+	return func(x cyber.Trace) bool {
+		cle := x.Cle()
+		return m[coupeCle(cle)] || accepteAvant(l, ligneCyber{Machine: x.Machine, entiere: cle})
+	}, err
 }

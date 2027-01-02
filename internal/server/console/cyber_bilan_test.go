@@ -126,7 +126,7 @@ func TestBilanMachines(t *testing.T) {
 		t.Errorf("web2 accepté : %+v", w)
 	}
 	accepte, err := TracesAcceptees(t.Context(), b.db)
-	if err != nil || !accepte("trace|web2|root|toor") || accepte("trace|web1|tmp|/tmp/.x/kworker") {
+	if err != nil || !accepte(cyber.Trace{Machine: "web2", Genre: "root", Objet: "toor"}) || accepte(cyber.Trace{Machine: "web1", Genre: "tmp", Objet: "/tmp/.x/kworker"}) {
 		t.Errorf("traces acceptées : %v", err)
 	}
 	accepter("bilan*|socket-docker", "bilan")

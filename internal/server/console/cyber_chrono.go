@@ -168,12 +168,17 @@ func (c *Console) chronoCyber(q *req) donneesChrono {
 		c.lectureRatee(ctx, "chronologie : "+quoi, err)
 	}
 	var ls []ligneChrono
+	// plein : une source avait plus de lignes qu'on n'en lit. Le filtre par
+	// étape vient après : sans cela, rien ne disait ce qui manque (SPEC § 625).
+	plein := false
+	lues := func(n int) { plein = plein || n > maxChrono }
 	// Une adresse seule : ses essais sont ce qu'on cherche.
 	var evs []cyber.Evenement
 	if veut("connexions") {
 		var err error
 		evs, err = cyber.Lister(ctx, c.db, cyber.Filtre{Debut: debut, Fin: q.t, Machine: d.Machine, Adresse: d.IP, SansBruit: !d.Tout && d.IP == "", Max: maxChrono + 1})
 		noter("événements", err)
+		lues(len(evs))
 	}
 	for _, x := range evs {
 		g, ok := genresChrono[x.Type]
@@ -189,6 +194,7 @@ func (c *Console) chronoCyber(q *req) donneesChrono {
 	if f := c.opt.Flux; f != nil && f.Entrants != nil && d.IP != "" && d.Machine == "" && d.Quoi == "" {
 		hs, err := f.Entrants.ParHeure(ctx, d.IP, debut, q.t, maxChrono+1)
 		noter("flux bloqués", err)
+		lues(len(hs))
 		for _, h := range hs {
 			le := time.Unix(h.Heure, 0)
 			fin := le.Add(time.Hour - time.Second)
@@ -203,6 +209,7 @@ func (c *Console) chronoCyber(q *req) donneesChrono {
 		for _, s := range c.opt.Messagerie.Liste() {
 			es, err := s.EchecsAdresse(ctx, d.IP, debut, q.t, maxChrono+1)
 			noter("messagerie", err)
+			lues(len(es))
 			for _, e := range es {
 				texte := i18n.Valeur(q.l, nombreLisible(e.N)) + " " + accorderL(q.l, e.N, "essai(s) raté(s)") + " · " + e.Compte
 				if e.Comptes > 1 {
@@ -221,16 +228,19 @@ func (c *Console) chronoCyber(q *req) donneesChrono {
 	if veut("connexions") && (d.Tout || d.IP != "") {
 		l, err := c.chronoCrowdsec(q, &d, debut)
 		noter("CrowdSec", err)
+		lues(len(l))
 		ls = append(ls, l...)
 	}
 	if veut("alertes") {
 		al, err := c.alertesChrono(ctx, q.l, debut, d.Machine, d.IP)
 		noter("alertes", err)
+		lues(len(al))
 		ls = append(ls, al...)
 	}
 	if d.IP == "" && veut("changements") {
 		cs, _ := c.changementsCyber(ctx, filtreChangements{depuis: debut, machine: d.Machine, portsOuverts: true, max: maxChrono + 1},
 			append(slices.Clone(changements.Cyber), changements.Port)...)
+		lues(len(cs))
 		for _, x := range cs {
 			ls = append(ls, ligneChrono{Le: x.Le, Titre: x.Titre, Classe: "c-ch", Texte: i18n.Message(q.l, x.Detail), Machine: x.Source, Lien: lienMachine(x.Source) + "#changements",
 				Type: typeAttaque(cyber.TypeDeChangement(x.Genre, x.Detail))})
@@ -238,9 +248,8 @@ func (c *Console) chronoCyber(q *req) donneesChrono {
 	}
 	ls = d.parEtape(ls, v)
 	slices.SortStableFunc(ls, func(a, b ligneChrono) int { return b.Le.Compare(a.Le) })
-	if d.Coupe = len(ls) > maxChrono; d.Coupe {
-		ls = ls[:maxChrono]
-	}
+	d.Coupe = plein || len(ls) > maxChrono
+	ls = ls[:min(len(ls), maxChrono)]
 	d.Total = len(ls)
 	loc := fuseau.Load()
 	for _, l := range ls {
