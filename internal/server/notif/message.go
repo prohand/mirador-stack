@@ -516,10 +516,14 @@ func couperTexteL(l i18n.Langue, s string, max int, enHTML, blocCode bool) strin
 		limite = 0
 	}
 	coupe := s[:limite]
-	if i := strings.LastIndex(coupe, "\n\n"); i > 0 {
-		coupe = coupe[:i]
-	} else if i := strings.LastIndex(coupe, "\n"); i > 0 {
-		coupe = coupe[:i]
+	// Entre deux alertes, sinon entre deux lignes, sinon entre deux mots. Jamais
+	// dans la première moitié : une ligne vide juste après le titre faisait
+	// disparaître toutes les alertes (revue du 02/01).
+	for _, entre := range []string{"\n\n", "\n", " "} {
+		if i := strings.LastIndex(coupe, entre); i > limite/2 {
+			coupe = coupe[:i]
+			break
+		}
 	}
 	if enHTML {
 		coupe = avantBaliseOuverte(coupe)
