@@ -1888,6 +1888,7 @@ type donneesMaj struct {
 	// Site : filtre du tableau des machines.
 	Deploiement *flotte.Deploiement
 	Vagues      []flotte.EtatVague
+	Ecartees    *flotte.EtatVague // machines hors du compte, tout le parc (nil : aucune)
 	Listes      ListesMachines
 	Site        string
 }
@@ -2061,6 +2062,10 @@ func (c *Console) pageMisesAJour(q *req) {
 	d.Listes = c.lireListes(ctx)
 	if dep, err := flotte.LireDeploiement(ctx, c.db); err == nil && dep != nil {
 		d.Deploiement, d.Vagues = dep, flotte.EtatsVagues(dep, d.Machines, q.t)
+		// La dernière vague est tout le parc : elle a les machines de toutes.
+		if n := len(d.Vagues); n > 0 && len(d.Vagues[n-1].Fixees)+len(d.Vagues[n-1].SansProgramme) > 0 {
+			d.Ecartees = &d.Vagues[n-1]
+		}
 	}
 	construireVueMaj(&d, filtre)
 	c.rendre(q, "maj", "Mises à jour des agents", "machines", d)

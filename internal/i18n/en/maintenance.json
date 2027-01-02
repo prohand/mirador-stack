@@ -916,5 +916,9 @@
   "⚠️ Mirador : une erreur imprévue a touché « %s ». Le reste continue, et cette partie repart toute seule.\nErreur : %s\nDétail : journal du serveur et page Santé de Mirador.": "⚠️ Mirador: an unexpected error hit “%s”. Everything else keeps running, and this part restarts on its own.\nError: %s\nDetails: server log and Mirador health page.",
   "⚠️ Mirador s'est arrêté tout seul le %s, puis a redémarré (%s sans surveillance).\nCause : %s.": "⚠️ Mirador stopped on its own on %s, then restarted (%s without monitoring).\nCause: %s.",
   "📅 Contrats, licences et abonnements :": "📅 Contracts, licences and subscriptions:",
-  "📅 Fin de support ou de garantie proche :": "📅 Support or warranty ending soon:"
+  "📅 Fin de support ou de garantie proche :": "📅 Support or warranty ending soon:",
+  "Hors du compte, laissées telles quelles :": "Not counted, left as they are:",
+  "Version fixée à la main": "Version set by hand",
+  "Pas de programme publié pour elles": "No program published for them",
+  "aucune machine à mettre à jour dans la vague (version fixée à la main, ou pas de programme pour elles) : version pas éprouvée (« Reprendre » continue quand même)": "no machine to update in the wave (version set by hand, or no program for them): version not proven (“Resume” continues anyway)"
 }
