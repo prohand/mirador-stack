@@ -596,6 +596,9 @@ func (m *Moteur) agregerFenetre(ctx context.Context, t0, t1 int64) error {
 		it = s.Iterator(it)
 		for it.Next() == chunkenc.ValFloat {
 			_, v := it.At()
+			if math.IsNaN(v) {
+				continue // « pas de valeur » d'un exporteur : ne gâche pas toute la moyenne (revue du 02/01)
+			}
 			somme += v
 			derniere = v
 			nb++
