@@ -784,7 +784,9 @@ var outilsSauvegarde = []struct{ cle, outil, icone, aide string }{
 
 func (c *Console) cartesSauvegardes(q *req, cols []flotte.InfoMachine, vues []vueCollecte) []carteIntegration {
 	t := q.t
-	v := c.donneesVueSauvegardes(q)
+	// Sans les paramètres de la page : « ?q= » d'Intégrations filtrait aussi
+	// les sauvegardes, et une carte en service disparaissait.
+	v := c.donneesVueSauvegardes(q.sansParametres())
 	type compte struct {
 		n, echec, retard int
 		aSuivre          int // détectées, pas encore suivies

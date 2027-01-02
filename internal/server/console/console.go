@@ -627,6 +627,15 @@ func (q *req) qui() string { return "web:" + q.u.Nom }
 
 func (q *req) admin() bool { return q.u.Role == auth.RoleAdmin }
 
+// sansParametres : la même demande sans « ?… », pour calculer le contenu
+// d'une autre page : ses filtres ne sont pas ceux de la page ouverte.
+func (q *req) sansParametres() *req {
+	autre := *q
+	autre.r = q.r.WithContext(q.r.Context())
+	autre.r.URL = &url.URL{Path: q.r.URL.Path}
+	return &autre
+}
+
 type gestionnaire func(*req)
 
 // lecture : page accessible à tout compte connecté.
