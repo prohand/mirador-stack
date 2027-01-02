@@ -76,6 +76,7 @@ type Expediteur struct {
 	// avant d'écrire la file sur disque (sinon le lot en cours d'envoi
 	// pouvait partir ET être sauvé, donc renvoyé au démarrage suivant).
 	lance   atomic.Bool
+	enEchec atomic.Bool // le dernier envoi a échoué
 	fini    chan struct{}
 	finUnie sync.Once
 }
@@ -188,6 +189,7 @@ func (e *Expediteur) Tourner(ctx context.Context) {
 		e.file.suspendreDisque(e.opt.Refus.Actif())
 		switch {
 		case err == nil:
+			e.enEchec.Store(false)
 			e.Envoyes.Add(1)
 			e.OctetsEnvoy.Add(uint64(len(lot)))
 			e.file.retirer(lot, libre)
@@ -210,6 +212,7 @@ func (e *Expediteur) Tourner(ctx context.Context) {
 			continue
 		case errors.Is(err, erreurDefinitive):
 			// Format refusé : le garder bloquerait toute la file.
+			e.enEchec.Store(false)
 			e.Rejetes.Add(1)
 			e.file.retirer(lot, libre)
 			e.opt.Journal.Error("lot rejeté par le serveur, abandonné", "url", e.opt.URL, "erreur", err)
@@ -217,6 +220,7 @@ func (e *Expediteur) Tourner(ctx context.Context) {
 		case ctx.Err() != nil:
 			return // arrêt demandé pendant l'envoi : pas un échec
 		}
+		e.enEchec.Store(true)
 		e.Echecs.Add(1)
 		reprise, recentDabord = true, true
 		// Attente avec aléa (± 20 %) pour que 25 agents ne reviennent pas tous
@@ -243,6 +247,10 @@ func (e *Expediteur) Tourner(ctx context.Context) {
 		attente = min(attente*2, e.opt.AttenteMax)
 	}
 }
+
+// EnEchec : le dernier envoi a échoué (serveur injoignable) et aucun n'a
+// réussi depuis. À l'arrêt, inutile d'attendre que la file se vide.
+func (e *Expediteur) EnEchec() bool { return e.enEchec.Load() }
 
 // corpsSuivi : corps d'une requête qui dit quand le transport HTTP l'a
 // fermé (il a fini de le lire). Revue du 16/12, SPEC § 230.3 : le transport

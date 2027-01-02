@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -43,6 +44,11 @@ type Debord struct {
 	// alarmeLecture : dernière ligne de journal pour une erreur de lecture
 	// passagère (au plus une par heure).
 	alarmeLecture time.Time
+	// decalage : heure de la machine moins File.heure (un saut d'horloge
+	// depuis le démarrage), pour dater les fichiers à l'heure de la machine.
+	decalage time.Duration
+	// poser : écriture d'un lot (nil : atomique.Ecrire ; remplacée dans les tests).
+	poser func(string, []byte, os.FileMode) error
 	// lire : lecture d'un lot (nil : os.ReadFile ; remplacée dans les tests).
 	lire func(string) ([]byte, error)
 }
@@ -61,6 +67,10 @@ type fichierLot struct {
 const rythmeAlarmeDisque = time.Hour
 
 const extLot = ".lot"
+
+// essaisDisquePlein : lots retirés au plus pour en écrire un (un lot de
+// métriques et un lot de logs n'ont pas la même taille).
+const essaisDisquePlein = 8
 
 // errLotTropGros : lot plus gros que tout le tampon disque (jeté, sans
 // message : ce n'est pas une panne du disque).
@@ -131,13 +141,25 @@ func (d *Debord) ecrire(lot []byte, quand int64) (num, jetes uint64, err error) 
 	d.suivant++
 	// Écriture atomique avec fsync (revue du 16/12, SPEC § 230.4 : avant,
 	// sans fsync, un lot pouvait rester vide après une coupure de courant).
-	if err := atomique.Ecrire(d.chemin(n), lot, 0o600); err != nil {
+	poser := d.poser
+	if poser == nil {
+		poser = atomique.Ecrire
+	}
+	err = poser(d.chemin(n), lot, 0o600)
+	// Disque plein avant le quota : comme au quota, les plus anciens laissent
+	// la place. Avant, ils restaient et tout le récent était perdu (SPEC § 625).
+	for i := 0; i < essaisDisquePlein && errors.Is(err, syscall.ENOSPC) && len(d.fichiers) > 0; i++ {
+		d.retirerPremier()
+		jetes++
+		err = poser(d.chemin(n), lot, 0o600)
+	}
+	if err != nil {
 		d.signalerErreur(err)
 		return 0, jetes + 1, err
 	}
 	// Heure de mise en file gardée comme date du fichier (relue au
 	// redémarrage). Échec sans gravité : le lot paraît seulement plus jeune.
-	h := time.UnixMilli(quand)
+	h := time.UnixMilli(quand).Add(d.decalage)
 	_ = os.Chtimes(d.chemin(n), h, h)
 	d.fichiers = append(d.fichiers, fichierLot{num: n, taille: int64(len(lot)), quand: quand})
 	d.taille += int64(len(lot))

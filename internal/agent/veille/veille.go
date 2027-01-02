@@ -25,6 +25,7 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
+	"mirador-stack/internal/agent/busdbus"
 	"mirador-stack/internal/agent/collect"
 	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/protocole"
@@ -306,7 +307,7 @@ func (v *Veilleur) ecouterSystemd(ctx context.Context) {
 }
 
 func (v *Veilleur) uneEcoute(ctx context.Context) error {
-	c, err := dbus.ConnectSystemBus()
+	c, err := busdbus.Connecter()
 	if err != nil {
 		return err
 	}

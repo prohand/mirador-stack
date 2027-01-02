@@ -36,7 +36,10 @@ import (
 //   - ISC dhcpd : blocs « lease ADRESSE { … } », état « active » seulement,
 //     le dernier bloc d'une adresse gagne (le fichier ne fait que grandir) ;
 //   - Kea (stockage « memfile ») : CSV, état 0 et expiration à venir, la
-//     dernière ligne d'une adresse gagne.
+//     dernière ligne d'une adresse gagne. Son nettoyage (une fois par heure
+//     par défaut) repart d'un fichier presque vide et range les baux à côté :
+//     ces fichiers sont lus avant, dans l'ordre où Kea les relit lui-même
+//     (SPEC § 625).
 //
 // Bornes : 8 Mio lus par fichier au plus (la fin, la plus récente, pour
 // ISC et Kea), 4 096 baux par machine. Relu toutes les 5 min (comme les
@@ -128,6 +131,32 @@ func (d *BauxDHCP) lire(t time.Time) ([]bail, error) {
 
 // lireFichierBaux : la fin du fichier (8 Mio au plus), analysée selon son format.
 func lireFichierBaux(chemin, format string, t time.Time) ([]bail, error) {
+	brut, err := finFichierBaux(chemin)
+	if err != nil {
+		return nil, err
+	}
+	switch format {
+	case formatDnsmasq:
+		return bauxDnsmasq(brut, t), nil
+	case formatISC:
+		return bauxISC(brut, t), nil
+	}
+	var anciens []byte
+	for _, suite := range [][]string{{".completed"}, {".2", ".1"}} {
+		for _, s := range suite {
+			if b, err := finFichierBaux(chemin + s); err == nil {
+				anciens = append(append(anciens, b...), '\n')
+			}
+		}
+		if len(anciens) > 0 {
+			break
+		}
+	}
+	return bauxKea(append(anciens, brut...), t), nil
+}
+
+// finFichierBaux : la fin du fichier (8 Mio au plus).
+func finFichierBaux(chemin string) ([]byte, error) {
 	f, err := os.Open(chemin) // #nosec G304 -- chemin pris dans la liste figée fichiersBaux
 	if err != nil {
 		return nil, err
@@ -138,18 +167,7 @@ func lireFichierBaux(chemin, format string, t time.Time) ([]bail, error) {
 			return nil, err
 		}
 	}
-	brut, err := io.ReadAll(io.LimitReader(f, maxFichierBaux))
-	if err != nil {
-		return nil, err
-	}
-	switch format {
-	case formatDnsmasq:
-		return bauxDnsmasq(brut, t), nil
-	case formatISC:
-		return bauxISC(brut, t), nil
-	default:
-		return bauxKea(brut, t), nil
-	}
+	return io.ReadAll(io.LimitReader(f, maxFichierBaux))
 }
 
 // nouveauBail : adresse IPv4 ou IPv6 utile, MAC valide (6 octets), nom

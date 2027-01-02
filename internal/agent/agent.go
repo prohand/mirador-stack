@@ -630,12 +630,17 @@ func (a *Agent) ajouterInternes() {
 func (a *Agent) File() *envoi.File { return a.file }
 
 // Vider attend (au plus delai) que la file soit vide : utilisé à l'arrêt,
-// pendant qu'Envoyer tourne encore.
+// pendant qu'Envoyer tourne encore. Serveur injoignable : on n'attend pas,
+// Windows ne laisse que 5 s en tout pour s'arrêter et la file n'était pas
+// gardée sur disque (SPEC § 625).
 func (a *Agent) Vider(delai time.Duration) {
 	fin := time.Now().Add(delai)
 	for time.Now().Before(fin) {
 		lots, _, _ := a.file.Etat()
-		if a.logs != nil {
+		if a.exp.EnEchec() {
+			lots = 0
+		}
+		if a.logs != nil && !a.logs.exp.EnEchec() {
 			l, _, _ := a.logs.file.Etat()
 			lots += l
 		}

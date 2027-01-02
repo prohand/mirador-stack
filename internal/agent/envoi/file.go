@@ -25,7 +25,8 @@ import (
 // l'envoi et un petit décalage d'horloge.
 const AgeMaxMetriques = 23*time.Hour + 50*time.Minute
 
-// lotMem : un lot en mémoire et l'heure de sa mise en file (ms depuis 1970).
+// lotMem : un lot en mémoire et l'heure de sa mise en file (ms depuis 1970,
+// donnée par File.heure).
 type lotMem struct {
 	b     []byte
 	quand int64
@@ -65,6 +66,25 @@ type File struct {
 	perimes uint64
 	// maintenant : horloge (remplacée dans les tests).
 	maintenant func() time.Time
+	// origine : premier appel de heure. ecoule : temps passé depuis (nil :
+	// horloge monotone ; remplacé dans les tests).
+	origine time.Time
+	ecoule  func(time.Time) time.Duration
+}
+
+// heure : l'heure de la machine au premier appel, avancée par l'horloge
+// monotone. Elle ne saute jamais : si l'heure de la machine bondit d'un jour
+// ou plus (panne d'horloge, NTP), les lots en attente ne paraissent pas
+// vieux d'un coup. Avant, tout le tampon était effacé (SPEC § 625). Verrou pris.
+func (f *File) heure() time.Time {
+	t := f.maintenant()
+	if f.origine.IsZero() {
+		f.origine = t
+	}
+	if f.ecoule != nil {
+		return f.origine.Add(f.ecoule(t))
+	}
+	return f.origine.Add(t.Sub(f.origine))
 }
 
 // NewFile crée une file bornée à max octets.
@@ -110,6 +130,7 @@ func (f *File) versDisque(l lotMem) bool {
 		f.jetes++
 		return false
 	}
+	f.disque.decalage = f.maintenant().Round(0).Sub(f.heure().Round(0))
 	num, n, err := f.disque.ecrire(l.b, l.quand)
 	f.jetes += n
 	if err == nil && memeLot(l.b, f.vol.b) && !f.vol.disque {
@@ -205,7 +226,7 @@ func (f *File) Ajouter(lot []byte) bool {
 		f.lots[0] = lotMem{}
 		f.lots = f.lots[1:]
 	}
-	f.lots = append(f.lots, lotMem{b: lot, quand: f.maintenant().UnixMilli()})
+	f.lots = append(f.lots, lotMem{b: lot, quand: f.heure().UnixMilli()})
 	f.taille += len(lot)
 	select {
 	case f.signal <- struct{}{}:
@@ -221,7 +242,7 @@ func (f *File) purger() {
 	if f.ageMax <= 0 {
 		return
 	}
-	limite := f.maintenant().Add(-f.ageMax).UnixMilli()
+	limite := f.heure().Add(-f.ageMax).UnixMilli()
 	if f.disque != nil {
 		for len(f.disque.fichiers) > 0 && f.disque.fichiers[0].quand < limite {
 			f.disque.retirerPremier()
