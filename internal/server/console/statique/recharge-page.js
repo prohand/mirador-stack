@@ -63,6 +63,15 @@
     p.appendChild(a);
     document.body.insertBefore(p, document.body.firstChild);
   }
+  // occupee : menu ouvert, ou liste en cours de choix, dans la partie à
+  // remplacer. On attend un peu (une minute au plus) : rien ne doit se fermer.
+  var depuisOccupee = 0;
+  function occupee() {
+    var z = cible && document.querySelector(cible);
+    if (!z || !z.querySelector("details.menu-action[open], select:focus")) { depuisOccupee = 0; return false; }
+    depuisOccupee = depuisOccupee || Date.now();
+    return Date.now() - depuisOccupee < 60000;
+  }
   function recharger() {
     if (enCours || fini || document.hidden) { return; }
     if (dureeMax > 0 && Date.now() - debut > dureeMax * 1000) {
@@ -71,8 +80,10 @@
       afficher();
       return;
     }
+    if (occupee()) { prochain = Date.now() + 2000; return; }
     enCours = true;
-    fetch(location.href, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin", cache: "no-store",
+    var adresse = location.href;
+    fetch(adresse, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin", cache: "no-store",
       // Serveur gelé : abandon après 20 s, puis nouvel essai (SPEC § 285).
       signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined })
       .then(function (r) {
@@ -88,6 +99,8 @@
         // serveur (gabarit échappé) et la CSP interdit tout script en ligne.
         var doc = new DOMParser().parseFromString(html, "text/html");
         if (!doc.body || !doc.body.firstElementChild) { throw new Error("page vide"); }
+        // Page changée par un clic, ou menu ouvert, pendant la lecture.
+        if (cible && (location.href !== adresse || occupee())) { prochain = Date.now() + 2000; return; }
         if (cible) {
           var neuf = doc.querySelector(cible), ancien = document.querySelector(cible);
           if (!neuf || !ancien) { throw new Error("partie absente"); }

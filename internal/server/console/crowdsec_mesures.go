@@ -17,11 +17,13 @@ import (
 type sourceMes struct {
 	crowdsec.LigneMesure
 	Genre  string // syslog, traefik…
-	Lues   int    // dernière heure
+	Lues   int    // dernière heure ; un seul relevé : depuis le démarrage de CrowdSec
 	Part   int    // comprises, en %
 	Avis   string // muette, rien compris
 	Grave  bool
 	Totale int
+
+	comprises int
 }
 
 type ligneMes struct {
@@ -74,7 +76,7 @@ func (c *Console) mesuresCrowdsec(serveur int64, plusieurs bool) *vueMesuresCS {
 			for _, l := range m.Tableaux[crowdsec.TabSource] {
 				x := sourceVueMes(l, m.Depuis)
 				v.Lues += x.Lues
-				comprises += int(l.Recent[1])
+				comprises += x.comprises
 				a.Sources = append(a.Sources, x)
 			}
 			slices.SortStableFunc(a.Sources, func(x, y sourceMes) int { return cmp.Compare(gravite(y), gravite(x)) })
@@ -83,6 +85,9 @@ func (c *Console) mesuresCrowdsec(serveur int64, plusieurs bool) *vueMesuresCS {
 					n := l.Total
 					if recent && a.Minutes > 0 {
 						n = l.Recent
+						if t == crowdsec.TabScenario {
+							n[2] = l.Total[2] // « en cours » : un niveau, pas un compteur
+						}
 					}
 					out = append(out, ligneMes{Nom: l.Nom, A: int(n[0]), B: int(n[1]), C: int(n[2]), D: int(n[3])})
 				}
@@ -122,7 +127,7 @@ func gravite(x sourceMes) int {
 
 // sourceVueMes : une source muette ou jamais comprise ne protège de rien.
 func sourceVueMes(l crowdsec.LigneMesure, depuis time.Duration) sourceMes {
-	x := sourceMes{LigneMesure: l, Lues: int(l.Recent[0]), Totale: int(l.Total[0])}
+	x := sourceMes{LigneMesure: l, Totale: int(l.Total[0])}
 	genre, nom, ok := strings.Cut(l.Nom, " · ")
 	if x.Nom = nom; ok {
 		x.Genre = genre
@@ -133,6 +138,7 @@ func sourceVueMes(l crowdsec.LigneMesure, depuis time.Duration) sourceMes {
 	if depuis == 0 { // un seul relevé : depuis le démarrage de CrowdSec
 		base, comprises = l.Total[0], l.Total[1]
 	}
+	x.Lues, x.comprises = int(base), int(comprises)
 	x.Part = pctDe(int64(comprises), int64(base))
 	switch {
 	case depuis >= 30*time.Minute && l.Recent[0] == 0:

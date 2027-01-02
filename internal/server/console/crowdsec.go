@@ -87,8 +87,8 @@ func dureeEcrite(s string) (time.Duration, error) {
 		if !ok {
 			x, ok = unites[strings.TrimSuffix(u, "s")]
 		}
-		if d := time.Duration(n) * x; ok && n > 0 && d >= time.Minute && d <= crowdsec.DureeMax {
-			return d, nil
+		if ok && n > 0 && time.Duration(n) <= crowdsec.DureeMax/x { // avant de multiplier : 585 ans débordait
+			return time.Duration(n) * x, nil
 		}
 	}
 	return 0, errors.New("durée : un nombre et une unité, d'une minute à un an (12h, 3j, 2 semaines)")
@@ -141,6 +141,7 @@ type alerteCS struct {
 	crowdsec.Alerte
 	PageIP  bool
 	Actif   bool   // encore bannie
+	Par     string // ce qui est banni : elle-même, ou une plage autour
 	Mesure  string // si ce n'est pas un bannissement : « captcha »
 	Serveur string // s'il y en a plusieurs
 }
@@ -460,18 +461,22 @@ func (c *Console) filtreCrowdsec(q *req, d *donneesCrowdsec) {
 	c.chercherCrowdsec(q, d, crowdsec.DansAlertes)
 }
 
-// enCoursCS : bannie en ce moment ; mesure : dite si c'est autre chose.
-func (c *Console) enCoursCS(ip string, t time.Time) (oui bool, mesure string) {
+// enCoursCS : bannie en ce moment ; mesure : dite si c'est autre chose ; par :
+// l'adresse ou la plage bannie, à débannir.
+func (c *Console) enCoursCS(ip string, t time.Time) (oui bool, mesure, par string) {
 	d := c.opt.Crowdsec.Active(ip, t)
-	if d != nil && d.Genre != "ban" {
+	if d == nil {
+		return false, "", ""
+	}
+	if d.Genre != "ban" {
 		mesure = d.Genre
 	}
-	return d != nil, mesure
+	return true, mesure, d.Valeur
 }
 
 func (c *Console) vueAlerteCS(a crowdsec.Alerte, t time.Time) alerteCS {
 	x := alerteCS{Alerte: a, PageIP: adressePubliqueCS(a.Valeur), Serveur: c.nomServeurCS(a.Serveur())}
-	x.Actif, x.Mesure = c.enCoursCS(a.Valeur, t)
+	x.Actif, x.Mesure, x.Par = c.enCoursCS(a.Valeur, t)
 	return x
 }
 
@@ -837,6 +842,9 @@ func (c *Console) debannirCrowdsec(q *req) (n int, err error) {
 	if err != nil { // une partie a pu être faite
 		apres = err.Error()
 		faites = cibles
+	}
+	if err == nil && n == 0 {
+		return 0, errors.New("rien à débannir : aucun bannissement en cours pour exactement cette adresse ou cette plage")
 	}
 	return n, errors.Join(err, Auditer(context.WithoutCancel(ctx), c.db, q.qui(), "crowdsec_debannir", ciblesAudit(faites), "", apres, q.ip.String(), q.t))
 }

@@ -532,5 +532,6 @@
   "↓ vers l'appareil · ↑ vers son parent · pointillés : 80 % du lien": "↓ to the device · ↑ to its parent · dashed: 80% of the link",
   "↓ vers l'appareil, ↑ vers son parent (bit/s)": "↓ to the device, ↑ to its parent (bit/s)",
   "🔎 %d appareils inconnus sur le réseau (IPAM) :": "🔎 %d unknown devices on the network (IPAM):",
-  "🔎 Appareil inconnu sur le réseau (IPAM) :": "🔎 Unknown device on the network (IPAM):"
+  "🔎 Appareil inconnu sur le réseau (IPAM) :": "🔎 Unknown device on the network (IPAM):",
+  "Les adresses de l'IPAM n'ont pas pu être lues : recharger la page.": "The IPAM addresses could not be read: reload the page."
 }

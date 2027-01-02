@@ -42,9 +42,43 @@ var categoriesAudit = []categorieAudit{
 	{"reglages", "Réglages", []string{"reglages", "conservation", "sites_types", "sauvegarde", "interface", "export", "import", "audit_purge", "geoip"}},
 }
 
+// autresAudit : ce qu'aucune catégorie ne regroupe.
+var autresAudit = categorieAudit{Cle: "autres", Titre: "Autres"}
+
+// condition : les actions de cette catégorie, comme categorieDe les range
+// (« reglages_securite » est dans Sécurité, pas dans Réglages).
+func (c categorieAudit) condition() (string, []any) {
+	var ou []string
+	var args []any
+	commence := func(p string) string {
+		args = append(args, echapperLike(p)+"%")
+		return `action LIKE ? ESCAPE '\'`
+	}
+	if c.Cle == autresAudit.Cle {
+		for _, x := range categoriesAudit {
+			for _, p := range x.Prefixes {
+				ou = append(ou, commence(p))
+			}
+		}
+		return "NOT (" + strings.Join(ou, " OR ") + ")", args
+	}
+	for _, p := range c.Prefixes {
+		cond := commence(p)
+		for _, x := range categoriesAudit {
+			for _, long := range x.Prefixes {
+				if x.Cle != c.Cle && strings.HasPrefix(long, p) {
+					cond += " AND NOT " + commence(long)
+				}
+			}
+		}
+		ou = append(ou, cond)
+	}
+	return "(" + strings.Join(ou, " OR ") + ")", args
+}
+
 // categorieDe : catégorie d'un code d'action (préfixe le plus long).
 func categorieDe(action string) categorieAudit {
-	meilleur, long := categorieAudit{Cle: "autres", Titre: "Autres"}, 0
+	meilleur, long := autresAudit, 0
 	for _, c := range categoriesAudit {
 		for _, p := range c.Prefixes {
 			if strings.HasPrefix(action, p) && len(p) > long {
@@ -566,9 +600,10 @@ func (f filtreAudit) condition(t time.Time, avecAuto bool) (string, []any) {
 		}
 		cond = append(cond, "("+strings.Join(p, " OR ")+")")
 	}
-	for _, c := range categoriesAudit {
+	for _, c := range append(slices.Clone(categoriesAudit), autresAudit) {
 		if c.Cle == f.Categorie {
-			ou(c.Prefixes)
+			x, a := c.condition()
+			cond, args = append(cond, x), append(args, a...)
 		}
 	}
 	if f.Sensibles {
@@ -614,7 +649,7 @@ func (c *Console) pageAudit(q *req) {
 	f := lireFiltreAudit(q.r.URL.Query())
 	f.Reserve = !q.admin()
 	f.Regles = c.reglesNommees(q, f.Recherche)
-	d := donneesAudit{Categories: categoriesAudit, F: f, Requete: template.URL(f.requete())} // #nosec G203 -- url.Values.Encode
+	d := donneesAudit{Categories: append(slices.Clone(categoriesAudit), autresAudit), F: f, Requete: template.URL(f.requete())} // #nosec G203 -- url.Values.Encode
 	cond, args := f.condition(q.t, false)
 	ls, err := c.lireAuditID(q, cond, args, 200)
 	if err != nil {

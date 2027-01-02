@@ -273,5 +273,7 @@
   "Écarts : avec la période d'avant, de même durée.": "Changes: against the previous period of the same length.",
   "Écrire ici l'adresse de l'API, le compte et le mot de passe.": "Enter the API address, the account and the password here.",
   "Événements reçus": "Events received",
-  "−%d %%": "−%d%%"
+  "−%d %%": "−%d%%",
+  "Bannie par la plage": "Banned by the range",
+  "rien à débannir : aucun bannissement en cours pour exactement cette adresse ou cette plage": "nothing to unban: no current ban for exactly this address or range"
 }

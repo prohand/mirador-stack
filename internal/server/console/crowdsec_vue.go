@@ -3,9 +3,11 @@
 package console
 
 import (
+	"maps"
 	"math"
 	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -67,17 +69,25 @@ func (c *Console) vueCrowdsec(q *req, d *donneesCrowdsec) (err error) {
 	if d.NbAlertes, d.NbIP, d.NbBannies, err = s.Total(ctx, f); err != nil {
 		return err
 	}
+	// Des adresses, pas des bannissements : une adresse bannie par deux
+	// scénarios, ou dans deux CrowdSec, compte une fois.
+	vues, toutes := map[string]bool{}, map[string]bool{}
 	for _, x := range s.Actives(q.t) {
 		for i := range d.Etats {
-			if d.Etats[i].ID == x.Serveur() {
+			if cle := strconv.FormatInt(x.Serveur(), 10) + " " + x.Valeur; d.Etats[i].ID == x.Serveur() && !vues[cle] {
+				vues[cle] = true
 				d.Etats[i].Bannis++
 			}
 		}
+		if d.Serveur == 0 || d.Serveur == x.Serveur() {
+			toutes[x.Valeur] = true
+		}
 	}
+	d.NbBannis = len(toutes)
 	for i := range d.Etats {
 		x := &d.Etats[i]
 		if x.Bannis += x.Reste; d.Serveur == 0 || d.Serveur == x.ID {
-			d.NbBannis += x.Bannis
+			d.NbBannis += x.Reste
 		}
 		if d.Serveur == 0 && len(d.Etats) > 1 {
 			if x.Alertes, _, _, err = s.Total(ctx, crowdsec.Filtre{Debut: debut, Serveur: x.ID}); err != nil {
@@ -236,8 +246,18 @@ func (c *Console) groupesCS(q *req, d *donneesCrowdsec, f crowdsec.Filtre, saut,
 	for _, g := range l {
 		plus := max(0, len(g.Scenarios)-3)
 		g.Scenarios = g.Scenarios[:len(g.Scenarios)-plus]
-		x := groupeCS{Groupe: g, Plus: plus, PageIP: adressePubliqueCS(g.Valeur), Lien: d.lien(url.Values{"vue": {"alertes"}, "periode": {d.P.Cle}, "ip": {g.Valeur}})}
-		x.Actif, x.Mesure = c.enCoursCS(g.Valeur, q.t)
+		// Le lien garde les filtres de la page : il ouvre les alertes comptées ici.
+		v := url.Values{}
+		if d.Vue == "alertes" {
+			v = maps.Clone(q.r.URL.Query())
+			v.Del("ranger")
+			v.Del("page")
+		}
+		v.Set("vue", "alertes")
+		v.Set("periode", d.P.Cle)
+		v.Set("ip", g.Valeur)
+		x := groupeCS{Groupe: g, Plus: plus, PageIP: adressePubliqueCS(g.Valeur), Lien: d.lien(v)}
+		x.Actif, x.Mesure, _ = c.enCoursCS(g.Valeur, q.t)
 		out = append(out, x)
 	}
 	return out, err

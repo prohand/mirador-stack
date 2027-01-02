@@ -159,7 +159,7 @@ func (c *Console) effacerCrowdsec(q *req) (n int, err error) {
 	var quoi []string
 	for _, id := range ids {
 		if a, err := c.opt.Crowdsec.Une(ctx, id); err == nil && a != nil {
-			quoi = append(quoi, a.Valeur+" "+a.Scenario+" "+time.Unix(a.T, 0).UTC().Format("2006-01-02 15:04"))
+			quoi = append(quoi, a.Valeur+" "+a.Scenario+" "+time.Unix(a.T, 0).In(fuseau.Load()).Format("2006-01-02 15:04"))
 		}
 	}
 	n, err = c.opt.Crowdsec.Effacer(ctx, ids, q.t)
