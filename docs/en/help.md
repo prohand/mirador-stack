@@ -1881,7 +1881,11 @@ The *SauvegardePBSAncienne* alert is sent when a group has had no complete backu
 set 180 hours with “Set up”, on the alert's page. After 8 days the group is considered abandoned (a deleted VM, for example) and the alert
 stops.
 
-PBS tasks (garbage collection, verify, prune, sync) are on the Scheduled tasks page. “syncjob A → B” is a copy between two
+Verification, pruning and garbage collection are in **Backups › Storage**, **Datastore upkeep** block: last run, copies verified,
+removed and kept, space freed. If a verification fails, the VMs whose copy is damaged are named. “Track” sends an alert if a
+job fails or stops running. Prunes started by Proxmox VE, VM by VM, take one line per datastore.
+
+All PBS tasks, sync included, also stay on the Scheduled tasks page. “syncjob A → B” is a copy between two
 datastores of the same PBS, and “server/A ↔ B” is a copy with another PBS.
 
 <a id="sauvegardes-api"></a><a id="collector-backup-servers-veeam-commvault"></a>

@@ -1937,7 +1937,12 @@ L'alerte *SauvegardePBSAncienne* part quand un groupe n'a pas de sauvegarde comp
 une fois par semaine, mettez 180 heures avec « Régler », sur la page de l'alerte. Au-delà de 8 jours, le groupe est considéré comme abandonné (VM
 supprimée, par exemple) et l'alerte s'arrête.
 
-Les tâches de PBS (nettoyage, vérification, élagage, synchronisation) sont sur la page Tâches planifiées. « syncjob A → B »
+La vérification, l'élagage (prune) et le nettoyage (garbage collector) sont dans **Sauvegardes › Stockage**, bloc **Entretien des datastores** : dernier
+passage, copies vérifiées, supprimées et gardées, place libérée. Si une vérification échoue, les VM dont la copie est abîmée
+sont nommées. « Suivre » envoie une alerte si un travail échoue ou ne tourne plus. Les élagages lancés par Proxmox VE, VM par
+VM, tiennent en une ligne par datastore.
+
+Toutes les tâches de PBS, synchronisation comprise, restent aussi sur la page Tâches planifiées. « syncjob A → B »
 est une copie entre deux datastores du même PBS, et « serveur/A ↔ B » une copie avec un autre PBS.
 
 <a id="sauvegardes-api"></a><a id="collecteur--serveurs-de-sauvegarde-veeam-commvault"></a>

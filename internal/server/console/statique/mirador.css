@@ -7799,3 +7799,9 @@ tr.ligne-suite .vms-tache { margin-top: 0; }
 .menu-frise + br { display: none; } /* la frise est déjà un bloc */
 @media print { .menu-action.menu-frise { display: block !important; } .frise-liste { display: none; } }
 @media (forced-colors: active) { .frise-tache i, .frise-liste li i { forced-color-adjust: none; } }
+
+/* Entretien des datastores PBS (SPEC § 627) */
+.bilan-entretien { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 12px 0 0; }
+@media (min-width: 1200px) { .table-entretien td:first-child { min-width: 180px; } }
+/* Imprimé depuis « Ardoise » de nuit : titres de colonnes lisibles sur papier. */
+@media print { html[data-apparence="ardoise"][data-theme] th { color: #55555c !important; } }

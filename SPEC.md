@@ -2446,3 +2446,27 @@ Demandes du 02/01, capture à l'appui : « Que pourrait-on améliorer ici ? » p
 **Écarté** : demander à l'API de PBS la taille après déduplication : il faudrait un jeton.
 
 **Tests** : `TestTailleEnvoyee`, `TestCouvertePar`, `TestInviteSupprime`, `TestPageSauvegardes626`, `TestFriseRaisonOrange`, `TestTriAvecLigneDeDetail`. Sauvegardes vers un PBS : lignes relevées par l'utilisateur sur un vrai nœud le 02/01, lues correctement et ajoutées à `TestTailleEnvoyee`. Vers un dossier : journaux d'exemple seulement.
+
+## 627. Sauvegardes : vérification et élagage des datastores PBS (02/01) **[À valider]**
+
+Demande du 02/01 : « Dans la partie sauvegarde tu peux rajouter le pruning, les verifs ? ». L'agent lisait déjà ces tâches ; Sauvegardes ne montrait que la date de la dernière vérification et du dernier nettoyage.
+
+- **Colonne « Élagage (prune) »** dans le tableau du stockage. Aucun élagage vu : un tiret, pas une alerte, car Proxmox VE peut supprimer lui-même les vieilles copies.
+- **Bloc « Entretien des datastores »** (`entretien_pbs.go`) : une ligne par travail (vérification, élagage, nettoyage) avec dernier passage, durée, résultat, historique et « Voir l'erreur ». Problèmes en premier.
+- **Copies abîmées** : si une vérification échoue, les VM touchées sont nommées, avec le nombre de copies.
+- **« Suivre »** : alerte si le travail échoue ou ne tourne plus. Rythme proposé d'après l'historique : jour, semaine ou mois.
+- **Élagages VM par VM** (lancés par Proxmox VE après chaque sauvegarde) : une seule ligne par datastore, chiffres additionnés sur le dernier passage (36 h).
+- **Travail disparu** : trop vieux alors qu'un autre du même genre tourne sur le même datastore, il n'est plus montré. Une vérification lancée à la main puis refaite non plus.
+- **Trop ancien** : vérification et élagage après 35 jours, nettoyage après 8 jours. L'élagage compte aussi dans la pastille de l'onglet et le rapport de la semaine.
+- **Onglet Sauvegardes** : une ligne de rappel avec l'état des trois, et un lien.
+- **Nettoyage** : nommé « Nettoyage (garbage collector) », « Nettoyage (GC) » en titre de colonne. Demande du 02/01 « Ajoute le garbage collector aussi » : il était là, mais pas reconnu sous « Nettoyage ».
+- **Chiffres de PBS** : « 345,6 Go (7,39 %) » au lieu de « 345.6 GiB (7.39%) », aussi dans Tâches planifiées.
+- **Impression** : en « Ardoise » de nuit, les titres de colonnes sortaient en gris pâle sur toutes les pages ; corrigé.
+
+**Coût** : aucune lecture de plus, ni sur l'agent ni sur le serveur : tout est tiré de ce que la page lisait déjà (mesures dans `PROGRES.md`).
+
+**Menaces** : lecture seule, Mirador ne lance ni vérification ni élagage. Les noms viennent de l'agent et passent par l'échappement des pages. « Suivre » est réservé aux administrateurs et noté dans l'audit, comme avant.
+
+**Écarté** : l'état de vérification de chaque copie, VM par VM. Il faudrait ouvrir un fichier par copie sur le serveur PBS à chaque passage.
+
+**Tests** : `TestEntretiensPBS`, `TestPageEntretien`, `TestReglageEntretien`, `TestValeurPBS`.

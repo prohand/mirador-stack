@@ -229,6 +229,13 @@ func nomsStockage(l i18n.Langue, ss []stockageSauv) []string {
 		case s.GC.Ancien:
 			pb = append(pb, i18n.T(l, "nettoyage ancien"))
 		}
+		switch {
+		case s.Elagage == nil:
+		case !s.Elagage.OK:
+			pb = append(pb, i18n.T(l, "élagage en échec"))
+		case s.Elagage.Ancien:
+			pb = append(pb, i18n.T(l, "élagage ancien"))
+		}
 		if len(pb) > 0 {
 			out = append(out, s.Machine+" / "+s.Nom+" : "+strings.Join(pb, " · "))
 		}

@@ -38,6 +38,7 @@ Sans JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}
 {{else if $d.Q}}<p class="vide">{{t "Aucune sauvegarde ne correspond à la recherche."}}</p>
 {{else if $d.Probleme}}<p class="vide ok"><svg class="icone" aria-hidden="true"><use href="#i-ok"></use></svg><b>{{t "Tout va bien"}}</b> · {{t "Aucune sauvegarde en problème."}} <a href="/backups">{{t "Voir toutes les sauvegardes"}}</a></p>
 {{else}}<p class="vide">{{t "Aucune sauvegarde suivie pour l'instant. Suivre une sauvegarde détectée ci-dessous, ou en ajouter une (bouton en haut)."}}</p>{{end}}
+{{if and $d.Stockages $d.BilanEntretiens}}<p class="bilan-entretien"><b>{{t "Entretien des datastores"}}</b>{{range $d.BilanEntretiens}} <span class="sans-coupure">{{.Quoi}} <span class="pastille {{.Classe}}">{{t .Etat}}</span></span>{{end}} <a href="/backups#stockage">{{t "Voir le détail"}}</a></p>{{end}}
 {{if $d.Proposees}}<details class="detectees" id="proposees" data-memoire-ouvert="sauv-detectees"><summary><b>{{len $d.Proposees}} {{accord (len $d.Proposees) "sauvegarde(s) détectée(s), pas encore suivie(s)"}}</b> <span class="doux">{{range $i, $p := $d.Proposees}}{{if lt $i 3}}{{if $i}} · {{end}}{{$p.Court}} ({{$p.Machine}}){{end}}{{end}}{{if gt (len $d.Proposees) 3}} …{{end}}</span><span class="bouton secondaire petit">{{t "Voir et suivre ▾"}}</span></summary>
 <p class="sous">{{t "Reconnues d'après leur nom ou leur source. « Suivre » : elles comptent alors dans cette page et dans les alertes (en échec, en retard)."}}</p>
 <div class="defile"><table data-cartes class="table-proposees"><thead><tr>{{if .Admin}}<th><input type="checkbox" class="cyber-coche" data-cocher-tout aria-label="{{t "Tout cocher"}}"></th>{{end}}<th>{{t "Sauvegarde"}}</th><th>{{t "Outil"}}</th><th>{{t "Machine"}}</th><th>{{t "Dernière fin"}}</th><th data-etat>{{t "Résultat"}}</th>{{if .Admin}}<th aria-label="{{t "Suivre"}}"></th><th aria-label="{{t "Actions"}}"></th>{{end}}</tr></thead><tbody>
@@ -68,16 +69,18 @@ Sans JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}
 {{else}}<p class="vide">{{t "Aucune VM ne correspond."}}</p>{{end}}</section>{{end}}
 </div>{{end}}
 {{if $d.HorsSite.Total}}<div class="panneau-onglet pile" data-panneau-onglet="hors-site" id="sauv-hors-site" data-vivant="taches alertes">{{template "hors-site" .}}</div>{{end}}
-{{if $d.Stockages}}<div class="panneau-onglet" data-panneau-onglet="stockage" id="sauv-stockage" data-vivant="taches alertes">
+{{if $d.Stockages}}<div class="panneau-onglet pile" data-panneau-onglet="stockage" id="sauv-stockage" data-vivant="taches alertes">
 {{if $d.Stockages}}<section class="carte"><h2>{{ic "stockage"}}{{t "Stockage des sauvegardes"}}</h2>
-<div class="defile"><table data-cartes><thead><tr><th>{{t "Où"}}</th><th>{{t "Rempli"}}</th><th>{{t "Plein dans"}}</th><th title="{{t "Dernière vérification des sauvegardes du datastore"}}">{{t "Vérification"}}</th><th title="{{t "Dernier nettoyage du datastore (garbage collection)"}}">{{t "Nettoyage"}}</th><th>{{t "Groupes en retard"}}</th></tr></thead><tbody>
+<div class="defile"><table data-cartes><thead><tr><th>{{t "Où"}}</th><th>{{t "Rempli"}}</th><th>{{t "Plein dans"}}</th><th title="{{t "Dernière vérification des sauvegardes du datastore"}}">{{t "Vérification"}}</th><th title="{{t "Dernière suppression des vieilles copies (prune)"}}">{{t "Élagage (prune)"}}</th><th title="{{t "Dernier nettoyage du datastore (garbage collection)"}}">{{t "Nettoyage (GC)"}}</th><th>{{t "Groupes en retard"}}</th></tr></thead><tbody>
 {{range $d.Stockages}}<tr><td><strong>{{nomMachine .Machine}} / {{.Nom}}</strong>{{if .S3}} <span class="pastille" title="{{t "Stockage S3 : la place affichée est celle du cache local, que Proxmox Backup Server vide lui-même"}}">{{t "cache S3"}}</span>{{end}}<br><small class="doux">{{.Outil}}</small></td>
 <td><span class="pastille{{with .Classe}} {{.}}{{end}}">{{.Pct}} %</span> <small class="doux">{{if .S3}}{{t "cache local :"}} {{end}}{{.Utilise}} / {{.Total}}</small></td>
 <td>{{if .S3}}<span class="doux">{{t "sans objet (cache vidé par PBS)"}}</span>{{else if .PleinDans}}<span{{if .PleinBientot}} class="texte-erreur"{{end}}>{{.PleinDans}}</span>{{else}}<span class="doux">{{t "ne se remplit pas"}}</span>{{end}}</td>
 <td>{{template "entretien-sauvegarde" .Verif}}</td>
+<td>{{if and (not .Elagage) (eq .Outil "Proxmox Backup Server")}}<span class="doux" title="{{t "Aucun élagage vu dans PBS. Proxmox VE peut aussi supprimer les vieilles copies, avec la rétention du travail de sauvegarde."}}">—</span>{{else}}{{template "entretien-sauvegarde" .Elagage}}{{end}}</td>
 <td>{{template "entretien-sauvegarde" .GC}}</td>
 <td>{{if .GroupesEnRetard}}<a href="{{lienMachine .Machine}}">{{.GroupesEnRetard}}</a>{{else}}<span class="doux">0</span>{{end}}</td></tr>{{end}}
 </tbody></table></div></section>{{end}}
+{{if $d.Entretiens}}{{template "entretiens-pbs" .}}{{end}}
 </div>{{end}}
 <div class="panneau-onglet" data-panneau-onglet="essais" id="sauv-essais" data-vivant="taches alertes">{{template "essais-restauration" .}}</div>
 <div class="panneau-onglet pile" data-panneau-onglet="reglages">
@@ -187,6 +190,19 @@ curl -fsS -m 10 "{{$u}}/$code?duree=$(( $(date +%s) - debut ))&amp;octets=$(du -
 </dl></section>{{end}}
 
 {{define "entretien-sauvegarde"}}{{with .}}{{if .Absent}}<span class="pastille attention" title="{{t "Aucune tâche de ce genre vue pour ce datastore sur le serveur PBS"}}">{{t "aucune vue"}}</span>{{else}}<span class="pastille {{if not .OK}}erreur{{else if .Ancien}}attention{{else}}ok{{end}}"{{if and .OK .Ancien}} title="{{t "Dernière exécution trop ancienne : la tâche planifiée tourne-t-elle encore ?"}}"{{end}}>{{if not .OK}}{{t "en échec"}}{{else if .Ancien}}{{t "ancienne"}}{{else}}{{t "OK"}}{{end}}</span> <small class="doux">{{quandS .Fin.Unix}}</small>{{end}}{{else}}<span class="doux">—</span>{{end}}{{end}}
+
+{{/* Entretien des datastores PBS (SPEC § 627) : vérification, élagage, nettoyage. Problèmes en premier. */}}
+{{define "entretiens-pbs"}}{{$d := .D}}<section class="carte" id="entretien"><h2>{{ic "reglages"}}{{t "Entretien des datastores"}}</h2>
+<p class="sous">{{t "Lu dans les tâches de Proxmox Backup Server. « Suivre » : une alerte part si le travail échoue ou ne tourne plus."}}</p>
+<div class="defile"><table data-cartes class="table-entretien"><thead><tr><th>{{t "Travail"}}</th><th>{{t "Dernier passage"}}</th><th>{{t "Résultat"}}</th><th data-etat>{{t "État"}}</th>{{if .Admin}}<th aria-label="{{t "Suivre"}}"></th>{{end}}</tr></thead><tbody>
+{{range $d.Entretiens}}<tr><td><strong>{{.Quoi}}</strong><br><small>{{nomMachine .Machine}} / {{.Datastore}}</small>{{with .Sous}}<br><small class="doux">{{.}}</small>{{end}}</td>
+<td class="sans-coupure">{{quandS .Fin.Unix}}{{with .Duree}}<br><small class="doux">{{tf "durée %s" (duree .)}}</small>{{end}}</td>
+<td>{{if .Puces}}{{template "puces-tache" .Puces}}{{else if not .Abimees}}<span class="doux">—</span>{{end}}{{with .Abimees}}<small class="texte-erreur">{{t "Copies abîmées"}}{{t " : "}}{{range $i, $n := .}}{{if lt $i 5}}{{if $i}}, {{end}}{{$n}}{{end}}{{end}}{{if gt (len .) 5}} …{{end}}</small>{{end}}</td>
+<td><span class="pastille {{.Classe}}"{{if .Ancien}} title="{{t "Dernière exécution trop ancienne : la tâche planifiée tourne-t-elle encore ?"}}"{{end}}>{{t .Etat}}</span>{{template "frise-tache" .Frise}}{{if .Code}}<br><a class="btn-erreur" href="/tasks/error?cle={{.Cle}}" data-panneau>⚠ {{t "Voir l'erreur"}}</a>{{end}}</td>
+{{if $.Admin}}<td class="sans-coupure">{{if .Suivie}}<a class="pastille" href="/tasks">{{t "suivie"}}</a>{{else if not .Reunie}}<details class="modifier-tache"><summary class="pastille">{{t "Suivre"}}</summary><div class="modifier-boite">
+<form method="post" action="/tasks" class="pile">{{template "csrf" $.CSRF}}<input type="hidden" name="retour" value="/backups#stockage"><input type="hidden" name="action" value="suivre"><input type="hidden" name="nom" value="{{.Nom}}"><input type="hidden" name="source" value="{{.Source}}"><input type="hidden" name="machine" value="{{.Machine}}">
+{{template "reglages-tache" (dict "T" .Reglage)}}<button>{{t "Suivre"}}</button></form></div></details>{{end}}</td>{{end}}</tr>{{end}}
+</tbody></table></div></section>{{end}}
 
 {{define "form-manuelle"}}<form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="manuelle_machine"><input type="hidden" name="machine" value="{{.Nom}}">
 <label>{{t "Ce qui est sauvegardé"}} <input name="quoi" maxlength="200" value="{{.Quoi}}" placeholder="{{t "configuration exportée à la main"}}"></label>
