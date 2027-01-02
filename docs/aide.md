@@ -2085,8 +2085,8 @@ ne lisez que « SSH ».
 #### Modifier, renommer, mettre en pause
 
 Le lien « Modifier » se trouve sur la page Sondes, dans le bloc « Sondes » de la machine et sur la fiche de la
-sonde. Si vous renommez une sonde, le nouveau nom suit dans les applications et les étiquettes, mais l'historique
-des mesures repart de zéro sous ce nom.
+sonde. Si vous renommez une sonde, le nouveau nom suit dans les applications, les étiquettes, les silences, les
+maintenances et son objectif de disponibilité, mais l'historique des mesures repart de zéro sous ce nom.
 
 Avant des travaux, cliquez sur « ⏸ Pause » dans la fiche de la sonde ou sur la page Sondes. La sonde est gardée,
 sans essai ni alerte, jusqu'à ce que vous cliquiez sur « ▶ Reprendre ».
