@@ -6158,8 +6158,14 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
 :root[data-apparence="leazone"] .ic-bloc .icone { width: 18px; height: 18px; }
 :root[data-apparence="leazone"] .kpi-tete > .ic-bloc { margin-right: 0; }
 /* Tableaux : ligne de titres grise, texte normal. */
-:root[data-apparence="leazone"] thead th { background: var(--entete-table); color: var(--texte); font-size: 13px; }
-:root[data-apparence="leazone"] :is(.table-chaleur, .calendrier) thead th { background: none; font-size: 10px; }
+/* :where : sans poids, pour laisser passer les tableaux qui ont leurs propres titres
+   (ceux, sans hauteur, des groupes d'alertes réapparaissaient, SPEC § 623). */
+:where(:root[data-apparence="leazone"]) thead th { background: var(--entete-table); color: var(--texte); font-size: 13px; }
+:root[data-apparence="leazone"] :is(.logs-table, .bl-table, .rq-tab) thead th { background: var(--entete-table); color: var(--texte); }
+:root[data-apparence="leazone"] :is(.table-chaleur, .calendrier) thead th { background: none; }
+:root[data-apparence="leazone"] .tete-alertes th:first-child { border-radius: 11px 0 0 0; }
+:root[data-apparence="leazone"] .tete-alertes th:last-child { border-radius: 0 11px 0 0; }
+@media (min-width: 641px) and (max-width: 1199px) { :where(:root[data-apparence="leazone"]) thead th { font-size: 12px; } }
 @media (max-width: 640px) {
   :root[data-apparence="leazone"] h1 { font-size: 22px; }
   :root[data-apparence="leazone"] .nav-bas { background: var(--menu); border-color: var(--menu-bord); }
