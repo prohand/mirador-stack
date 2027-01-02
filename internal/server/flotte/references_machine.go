@@ -143,6 +143,14 @@ func reglagesDuNom(ctx context.Context, tx *sql.Tx, ancien, nouveau string) erro
 	})
 }
 
+// DeplacerObjectif : l'objectif de disponibilité d'un élément renommé
+// (« s:SONDE ») suit son nom.
+func DeplacerObjectif(ctx context.Context, tx *sql.Tx, ancien, nouveau string) error {
+	return reecrireReglage(ctx, tx, "objectifs_disponibilite", func(m *map[string]json.RawMessage) bool {
+		return deplacerCles(*m, ancien, "", nouveau)
+	})
+}
+
 func prefixeOuVide(prefixe, nom string) string {
 	if nom == "" {
 		return ""

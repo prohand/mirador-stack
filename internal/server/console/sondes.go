@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"html/template"
@@ -663,8 +664,9 @@ func sondeDuFormulaire(f champs) (essais.Sonde, error) {
 		ChampJSON: f.texte("champ_json"), ValeurJSON: f.texte("valeur_json"), Certificat: certificat}, err
 }
 
-// renommerSonde : le nouveau nom suit dans les services (§ 50) et les
-// étiquettes (§ 59). Les séries déjà enregistrées gardent l'ancien nom
+// renommerSonde : le nouveau nom suit dans les services (§ 50), les
+// étiquettes (§ 59), les silences et maintenances qui la nomment, et son
+// objectif de disponibilité. Les séries déjà enregistrées gardent l'ancien nom
 // (l'historique des mesures repart sous le nouveau).
 func (c *Console) renommerSonde(ctx context.Context, q *req, ancien, nouveau string) {
 	if svcs, err := servicesmetier.Lire(ctx, c.db); err == nil {
@@ -684,6 +686,14 @@ func (c *Console) renommerSonde(ctx context.Context, q *req, ancien, nouveau str
 		if c.enregistrerEtiquettes(ctx, q, "s:"+nouveau, etq, q.t) == nil {
 			_ = c.enregistrerEtiquettes(ctx, q, "s:"+ancien, nil, q.t)
 		}
+	}
+	if err := c.dansTx(ctx, func(tx *sql.Tx) error {
+		if err := alertes.SuivreSelecteurs(ctx, tx, []string{"sonde"}, ancien, nouveau, q.t); err != nil {
+			return err
+		}
+		return flotte.DeplacerObjectif(ctx, tx, "s:"+ancien, "s:"+nouveau)
+	}); err != nil {
+		c.journal.Error("sonde renommée : silences et objectif", "erreur", err)
 	}
 }
 
