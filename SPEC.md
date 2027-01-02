@@ -2237,3 +2237,5 @@ Avant, les maintenances, dépendances, réglages d'agent et modèles d'un groupe
 - « Aussi utilisé par » montre aussi les dépendances, pour les sites et les groupes.
 
 **Choix** : un compte limité à ce groupe garde sa limite, car un périmètre vidé lui montrerait tout le parc. Pour un site, rien n'est supprimé avec lui : des équipements sans agent peuvent encore en dépendre. **Limites** : pas de retour en arrière d'un clic ; le journal d'audit garde le contenu de chaque élément supprimé, pour le refaire à la main. **Menaces** : réservé aux administrateurs ; tout se fait en une fois ou pas du tout, après un contrôle dans la même opération ; mots de passe masqués dans le journal. **Coût** : quelques lectures à la suppression seulement ; aucune migration, rien pour l'agent. **Tests** : `TestGroupeSupprimeAvecSesReglages`.
+
+**Aussi dans cette PR** : dans l'inventaire du tableau « Proxmox VE », une VM suivie par un agent mène à sa fiche (oubli du § 563). L'essai des navigateurs ne lisait que trois tableaux de bord, pris au hasard de l'ordre d'arrivée ; il les lit tous maintenant.
