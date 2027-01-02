@@ -151,7 +151,7 @@ func conservationAvant(ctx context.Context, db *sql.DB, n Conservation) (Conserv
 		return c, err // base qui ne répond pas : rien à remplacer
 	}
 	if n != ConservationDefaut() {
-		return c, fmt.Errorf("réglage de conservation abîmé : « Valeurs par défaut » le remplace (%w)", err)
+		return c, errors.New("réglage de conservation abîmé : « Valeurs par défaut » le remplace")
 	}
 	j := alertes.Duree(24 * time.Hour)
 	return Conservation{Brut: alertes.Duree(brutMax), Agrege: alertes.Duree(agregeMax), Logs: alertes.Duree(logsMax), Audit: 3650 * j, Historique: 730 * j}, nil
