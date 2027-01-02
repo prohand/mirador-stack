@@ -967,7 +967,7 @@
   "Valeur attendue": "Expected value",
   "valeur trop longue": "value too long",
   "valeurs par défaut gardées ; tout se règle ensuite dans Réglages": "defaults kept; everything can be set later in Settings",
-  "valeurs par défaut rétablies (canaux décrits gardés)": "default values restored (configured channels kept)",
+  "valeurs par défaut rétablies (canaux, mode et modèles de messages gardés)": "default values restored (channels, mode and message templates kept)",
   "Verrouillage": "Lockout",
   "verrouillage : entre 1 min et 24 h": "lockout: between 1 min and 24 h",
   "Verrouillage après %d échecs, pendant %s": "Lockout after %d failures, for %s",

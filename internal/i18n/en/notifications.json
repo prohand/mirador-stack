@@ -458,7 +458,7 @@
   "résolu %s": "resolved %s",
   "Résolution": "Resolution",
   "Résumé de la semaine": "Weekly summary",
-  "Rétablir les valeurs par défaut (les canaux décrits sont gardés) ?": "Restore default values (configured channels are kept)?",
+  "Remettre par défaut délais, rappels, son, regroupement, escalade, heures calmes, extraits de logs et condensé du jour ? Gardés : canaux, mode, destinataires et modèles de messages.": "Restore the default delays, reminders, sound, grouping, escalation, quiet hours, log excerpts and daily digest? Kept: channels, mode, recipients and message templates.",
   "réussite(s)": "success(es)",
   "réussites": "successes",
   "s'ouvre : inviter le bot depuis votre téléphone (QR code), échanger les codes à 4 chiffres, puis choisir la discussion qui reçoit les alertes. Enfin, dans": "page opens: invite the bot from your phone (QR code), exchange the 4-digit codes, then choose the discussion that receives alerts. Finally, in",

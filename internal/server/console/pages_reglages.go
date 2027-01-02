@@ -402,12 +402,14 @@ func (c *Console) postNotifications(q *req) {
 			r.PoserCourantes(courant)
 			ok = "règles « machine en panne » enregistrées"
 		case "defaut":
+			// Seulement ce qui règle « quand prévenir ». Le reste est gardé
+			// (revue du 02/01) : avant, le mode repassait en ombre (plus aucun
+			// envoi), et l'adresse, le fuseau, la langue (Réglages › Interface),
+			// les règles de panne et les modèles de messages étaient perdus.
 			d := notif.ReglagesDefaut()
-			d.Canaux = r.Canaux               // les canaux décrits et leurs secrets restent
-			d.Destinataires = r.Destinataires // SPEC § 205 : gardés aussi
-			d.Canaux.Principal, d.Canaux.Secours, d.Canaux.Tous = notif.CanauxDefaut().Principal, "", []string{}
-			r = d
-			ok = "valeurs par défaut rétablies (canaux décrits gardés)"
+			r.GrouperPar, r.Routes, r.HeuresCalmes = d.GrouperPar, d.Routes, d.HeuresCalmes
+			r.SansExtraitsLogs, r.Condense = d.SansExtraitsLogs, d.Condense
+			ok = "valeurs par défaut rétablies (canaux, mode et modèles de messages gardés)"
 		case "destinataire-ajouter":
 			d := notif.Destinataire{Cible: f.texte("cible"), Canal: f.texte("canal"), Adresse: f.texte("adresse"), Note: f.texte("note")}
 			if err := d.Valider(); err != nil {

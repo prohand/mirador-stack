@@ -144,7 +144,7 @@ qui s'ouvre sur ses champs). Les champs sont toujours dans le formulaire : rien 
 {{if and .Admin $hb.URL}}<button name="action" value="tester-heartbeat" class="secondaire petit" formnovalidate>{{t "Tester"}}</button>{{end}}
 </section>
 {{if .Admin}}<div class="barre-enregistrer"><span class="doux" data-barre-etat>{{t "Aucun changement"}}</span>
-<button name="action" value="defaut" class="lien-discret" formnovalidate data-confirmer="{{t "Rétablir les valeurs par défaut (les canaux décrits sont gardés) ?"}}">{{t "Rétablir les valeurs par défaut"}}</button>
+<button name="action" value="defaut" class="lien-discret" formnovalidate data-confirmer="{{t "Remettre par défaut délais, rappels, son, regroupement, escalade, heures calmes, extraits de logs et condensé du jour ? Gardés : canaux, mode, destinataires et modèles de messages."}}">{{t "Rétablir les valeurs par défaut"}}</button>
 {{template "code2fa"}}<button>{{t "Enregistrer"}}</button></div>{{end}}
 </form>
 {{$f := .D.FDest}}{{$modif := ge $f.Index 0}}<details class="carte" id="destinataires" data-memoire-ouvert="notif-destinataires"{{if or .D.Dest $modif}} data-ouvrir{{end}}><summary>{{ic "globe"}}<strong>{{t "Destinataires par site ou groupe"}}</strong> {{with .D.Dest}}({{len .}}){{else}}<small class="doux">{{t "aucun"}}</small>{{end}}</summary>
