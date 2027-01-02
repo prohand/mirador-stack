@@ -38,11 +38,13 @@ self.addEventListener("notificationclick", function (e) {
   e.notification.close();
   var lien = chemin(e.notification.data && e.notification.data.lien);
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (fenetres) {
-    // Une fenêtre de mirador déjà ouverte : on s'en sert, sinon on en ouvre une.
+    // Une fenêtre déjà sur cette page : on la montre. Sinon on en ouvre une :
+    // changer la page d'une fenêtre ouverte ferait perdre une saisie, ou
+    // l'écran mural (SPEC § 625).
     for (var i = 0; i < fenetres.length; i++) {
-      var f = fenetres[i];
-      if ("focus" in f && "navigate" in f) {
-        return f.navigate(lien).then(function (c) { return (c || f).focus(); }).catch(function () { return self.clients.openWindow(lien); });
+      var u = new URL(fenetres[i].url);
+      if (u.pathname + u.search === lien && "focus" in fenetres[i]) {
+        return fenetres[i].focus().catch(function () { return self.clients.openWindow(lien); });
       }
     }
     return self.clients.openWindow(lien);
