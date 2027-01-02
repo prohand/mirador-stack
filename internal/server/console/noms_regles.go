@@ -20,6 +20,15 @@ import (
 // motAucune : « aucune » vide la liste des règles d'onduleur (SPEC § 436).
 const motAucune = "aucune"
 
+// listeCourant : règles d'onduleur tapées ; « aucune », ou « none » dans
+// l'interface en anglais, est gardé sous une seule forme (SPEC § 624).
+func listeCourant(l []string) []string {
+	if len(l) == 1 && (strings.EqualFold(l[0], motAucune) || strings.EqualFold(l[0], "none")) {
+		return []string{motAucune}
+	}
+	return l
+}
+
 // verifierNomsRegles refuse un nom qui n'existe nulle part : ni en base, ni
 // parmi celles que Mirador fournit. gardes : noms déjà enregistrés (une règle
 // supprimée depuis ne bloque pas la page).

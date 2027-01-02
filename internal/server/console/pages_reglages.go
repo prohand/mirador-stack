@@ -394,7 +394,7 @@ func (c *Console) postNotifications(q *req) {
 			vers = "/mute#dependances" // un refus aussi revient au formulaire
 			panne, courant := f.liste("regles_panne"), r.Courantes()
 			if f.present("regles_courant") { // SPEC § 436
-				courant = f.liste("regles_courant")
+				courant = listeCourant(f.liste("regles_courant"))
 			}
 			if err := c.verifierNomsRegles(ctx, append(slices.Clone(panne), courant...), append(slices.Clone(r.ReglesPanne), r.Courantes()...)); err != nil {
 				return "", err

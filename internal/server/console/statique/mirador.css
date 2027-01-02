@@ -2903,6 +2903,8 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .valeur-moyenne { margin-left: auto; font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .valeur-moyenne small { color: var(--pale); font-weight: 500; font-size: 12px; margin-left: 3px; }
 .corps-tableau .panneau-courbe > h2, .corps-tableau .panneau-courbe > .kpi-tete { display: flex; align-items: baseline; gap: 8px; }
+/* L'icône au milieu du titre, et un seul écart (celui de la ligne) : elle n'a pas de texte à aligner (SPEC § 624). */
+.corps-tableau .panneau-courbe > h2 > .ic-bloc { align-self: center; margin-right: 0; }
 /* Légende plus discrète : point de couleur, nom, valeur. */
 .corps-tableau .uplot .u-legend tr.u-series { background: none; padding: 0 2px; margin: 1px 10px 1px 0; }
 .corps-tableau .uplot .u-legend .u-marker { border-radius: 50%; width: 9px; height: 9px; }
@@ -6920,6 +6922,7 @@ main .carte > table:not([data-cartes]) > * > tr > :is(th, td):first-child { padd
   :root[data-apparence="terminal"] .titre-page:has(.actions, form, a.bouton) h1::before { display: none; }   /* « $ » : la place va au titre */
   /* Petits liens et blocs à déplier : assez hauts pour le doigt. */
   main .carte details > summary:not(.pastille, .bouton) { min-height: 28px; }
+  .outils-courbe .menu-courbe > summary.outil-courbe:not(.bouton) { min-height: 36px; display: flex; align-items: center; justify-content: center; }   /* même hauteur que « Agrandir » (SPEC § 624) */
   .cyber-bloc .a > a, .logs-pastilles > a, .flux-tete-carte > .flux-pause { display: inline-flex; align-items: center; min-height: 32px; }
 }
 /* Menu en haut (réglage) : les entrées passent à la ligne au lieu de sortir de l'écran. */
@@ -7740,6 +7743,7 @@ main > h1:has(+ .onglets-reglages) { margin-bottom: 20px; }
 .bulle-courbe li { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; }
 .bulle-courbe li i { flex: none; width: 12px; height: 2px; border-radius: 2px; }
 .bulle-courbe li b { flex: none; font-weight: 600; }
+.bulle-courbe li .sans-mesure { font-weight: 400; color: var(--doux); }
 .bulle-courbe li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--doux); }
 .bulle-courbe .bulle-total { margin: 5px 0 0; padding-top: 5px; border-top: 1px solid var(--bord); }
 .bulle-courbe .bulle-total b { color: var(--texte); font-weight: 600; }

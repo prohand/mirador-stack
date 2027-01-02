@@ -139,13 +139,13 @@ var mettre = function (t) {
     if (!b) { return; }
     if (k === null || k === undefined || u.cursor.left < 0 || !(el.survolee || el.auClavier)) { b.hidden = true; return; }
     b.textContent = "";
-    var tete = document.createElement("p"), ul = document.createElement("ul"), total = 0, empile = d.empile && d.series.length > 1;
+    var tete = document.createElement("p"), ul = document.createElement("ul"), total = null, empile = d.empile && d.series.length > 1;
     tete.textContent = quandBulle(d, k);
     b.appendChild(tete);
     var lignes = [];
     d.series.forEach(function (s, i) {
       if (!u.series[i + 1].show) { return; }
-      total += s.v[k] || 0;
+      if (s.v[k] !== null && s.v[k] !== undefined) { total += s.v[k]; }
       lignes.push({ nom: s.nom, v: s.v[k], texte: valeur(i, k), couleur: couleurDe(s, i) });
     });
     if (d.precedent && d.series.length === 1) { lignes.push({ nom: T("Il y a 7 jours"), v: null, texte: formater(d.precedent[k], d.unite), couleur: couleurVar("--pale") }); }
@@ -156,12 +156,15 @@ var mettre = function (t) {
     lignes.forEach(function (l) {
       var li = document.createElement("li"), i = document.createElement("i"), v = document.createElement("b"), n = document.createElement("span");
       i.style.background = l.couleur;
+      // Rien à cet instant : le dire, un tiret se confondait avec le trait de couleur (SPEC § 624).
+      if (l.texte === "—") { v.className = "sans-mesure"; l.texte = T("pas de mesure"); }
       v.textContent = l.texte;
       n.textContent = l.nom;
       li.appendChild(i); li.appendChild(v); li.appendChild(n);
       ul.appendChild(li);
     });
     b.appendChild(ul);
+    empile = empile && total !== null; // aucune mesure : pas de « 0 au total »
     if (reste > 0 || empile) {
       var bas = document.createElement("p");
       bas.className = "bulle-total";
