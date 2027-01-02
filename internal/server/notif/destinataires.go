@@ -248,9 +248,37 @@ func (p *Postier) envoyerDestinataires(ctx context.Context, m *Message, r Reglag
 		p.opt.Journal.Warn("destinataires par site : lecture des machines", "erreur", err)
 		return
 	}
+	// Envois à part, dans l'ordre pour chaque canal : un serveur de mail muet
+	// ne retarde plus les autres alertes (SPEC § 625).
+	var finis []chan struct{}
+	lents := map[string]bool{}
 	for _, d := range r.Destinataires {
-		if sous := m.pourCible(d.Cible, app); sous != nil {
-			_ = p.envoyerDestinataire(ctx, d, sous, r, loc) // erreur déjà notée (journal, historique des envois)
+		sous := m.pourCible(d.Cible, app)
+		if sous == nil {
+			continue
+		}
+		cle := "dest " + d.Canal
+		if _, vu := lents[cle]; !vu {
+			lents[cle] = p.aPart.occupee(cle)
+		}
+		fini := make(chan struct{})
+		if !p.aPart.ajouter(cle, func() {
+			defer close(fini)
+			if p.vie.Err() == nil {
+				_ = p.envoyerDestinataire(p.vie, d, sous, r, loc) // erreur déjà notée (journal, historique des envois)
+			}
+		}) {
+			p.noterRefusAPart(ctx, d.Canal, d.Canal+" → "+d.Cible, sous)
+			continue
+		}
+		if !lents[cle] { // message d'avant encore en cours : canal muet, on ne l'attend pas
+			finis = append(finis, fini)
+		}
+	}
+	limite := time.Now().Add(p.attente)
+	for _, fini := range finis {
+		if !patienter(ctx, fini, time.Until(limite)) {
+			return // muet ou lent : la suite des envois continue à part
 		}
 	}
 }

@@ -26,7 +26,10 @@ import (
 const (
 	delaiEntreMessages = time.Hour
 	messagesSuivisMax  = 1000
-	delaiEnvoiMessage  = 30 * time.Second
+	// Pour tous les canaux essayés l'un après l'autre (chacun a son propre
+	// délai, 30 s en général). Avant, 30 s en tout : un mail muet les prenait
+	// toutes, et le canal de secours n'était jamais essayé (SPEC § 625).
+	delaiEnvoiMessage = 5 * time.Minute
 )
 
 // antiRafale : dernier envoi par sujet.

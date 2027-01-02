@@ -43,6 +43,7 @@ const (
 type essaiFile struct {
 	bloques  int              // ratés pendant qu'un des canaux essayés prenait d'autres messages
 	refus    int              // ratés alors que tous les canaux essayés en prenaient
+	parti    bool             // envoyé, mais pas encore retiré de la base (écriture refusée)
 	reussis  map[string]int64 // envois réussis de chaque canal essayé, au dernier échec
 	prochain time.Time        // pas d'essai avant
 }
@@ -63,6 +64,14 @@ func (p *Postier) viderFile(ctx context.Context) {
 	var aEssayer []int64
 	for _, id := range ids {
 		x := p.essaisFile[id]
+		if x != nil && x.parti {
+			// Déjà envoyé : seule la suppression est refaite. Avant, un disque
+			// plein renvoyait le même message toutes les 5 s (SPEC § 625).
+			if p.retirerFile(ctx, id) != nil {
+				restants[id] = x
+			}
+			continue
+		}
 		if x != nil {
 			restants[id] = x
 			if t.Before(x.prochain) {
@@ -104,7 +113,8 @@ func (p *Postier) viderFile(ctx context.Context) {
 		envoyes, echecs = envoyes+1, 0
 		delete(p.essaisFile, id)
 		if err := p.retirerFile(ctx, id); err != nil {
-			p.opt.Journal.Error("file d'attente des notifications", "erreur", err)
+			p.essaisFile[id] = &essaiFile{parti: true}
+			p.opt.Journal.Error("file d'attente des notifications : message envoyé, mais pas retiré (nouvel essai plus tard)", "erreur", err)
 			return
 		}
 	}
