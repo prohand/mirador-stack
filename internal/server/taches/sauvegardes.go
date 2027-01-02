@@ -175,6 +175,13 @@ func Reconnue(source, nom string, mots []string) (outil string, ok bool) {
 			return o, true
 		}
 		return "", true // seules des sauvegardes sont lues dans le journal
+	case "systemd":
+		// « backup » dans le nom, mais pas une sauvegarde de l'utilisateur
+		// (SPEC § 626) : recherche des mises à jour de Proxmox Backup Server,
+		// copie de la liste des paquets Debian.
+		if strings.HasPrefix(nom, "proxmox-backup-daily-update") || strings.HasPrefix(nom, "dpkg-db-backup") {
+			return "", false
+		}
 	}
 	return OutilDe(nom, mots)
 }

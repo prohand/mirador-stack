@@ -118,6 +118,16 @@ func Detectees(lire Lire) (map[string]*Detectee, error) {
 			x.Octets = v
 		}
 	})
+	prendre("mirador_tache_vm_envoye_octets", func(d *Detectee, v float64, e alertes.Echantillon) {
+		if x := vm(d, e); x != nil {
+			x.Envoye = v
+		}
+	})
+	prendre("mirador_tache_vm_total_octets", func(d *Detectee, v float64, e alertes.Echantillon) {
+		if x := vm(d, e); x != nil {
+			x.Total = v
+		}
+	})
 	prendre("mirador_tache_vm_message", func(d *Detectee, _ float64, e alertes.Echantillon) {
 		if x := vm(d, e); x != nil {
 			x.Message = e.Etiquettes.Get("message")

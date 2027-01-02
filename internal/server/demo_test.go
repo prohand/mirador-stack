@@ -263,6 +263,14 @@ func TestDemoInterface(t *testing.T) {
 					mk("mirador_tache_resume", un, "source", "pbs", "tache", x.nom, "rang", strconv.Itoa(i+1), "nom", r[0], "valeur", r[1])
 				}
 			}
+			// Copies reçues (SPEC § 626) : pendant le vzdump suivi de pve1, à part, VM supprimée.
+			for nom, il := range map[string]time.Duration{`backup store1:vm\x2d101`: 6*time.Hour + 20*time.Minute, `backup store1:ct\x2d200`: 6*time.Hour + 10*time.Minute, "backup store1:host-portable": 9 * time.Hour,
+				"backup store1:ct-103": 14 * time.Hour, "backup store1:ct-102": 15 * time.Hour, "backup store1:ct-119": 400 * time.Hour} {
+				fin := now.Add(-il)
+				mk("mirador_tache_fin_timestamp_seconds", func(int) float64 { return float64(fin.Unix()) }, "source", "pbs", "tache", nom)
+				mk("mirador_tache_debut_timestamp_seconds", func(int) float64 { return float64(fin.Add(-3 * time.Minute).Unix()) }, "source", "pbs", "tache", nom)
+				mk("mirador_tache_code", func(int) float64 { return 0 }, "source", "pbs", "tache", nom)
+			}
 			mk("mirador_tache_erreur", un, "source", "pbs", "tache", "verificationjob store1:v-1a2b", "rang", "1", "message", "vérification en échec : vm/101/2026-11-19T01:00:00Z")
 		}
 		if m == "pve1" { // machine physique : capteurs, disques, et des nouveautés à valider
@@ -276,7 +284,7 @@ func TestDemoInterface(t *testing.T) {
 				proch     time.Duration
 			}{{"systemd", "sauvegarde-restic", 5 * time.Hour, 42 * time.Minute, 0, 19 * time.Hour}, {"systemd", "certbot", 3 * time.Hour, 20 * time.Second, 0, 9 * time.Hour},
 				{"systemd", "apt-daily", 2 * time.Hour, time.Minute, 0, 10 * time.Hour}, {"pve", "vzdump", 6 * time.Hour, 25 * time.Minute, 1, 0},
-				{"systemd", "logrotate", 8 * time.Hour, 3 * time.Second, 0, 16 * time.Hour}} {
+				{"systemd", "logrotate", 8 * time.Hour, 3 * time.Second, 0, 16 * time.Hour}, {"pve", "vzdump 109", 410 * time.Hour, time.Minute, 0, 0}, {"pve", "vzdump 105", 50 * time.Hour, time.Minute, 0, 0}} {
 				fin := now.Add(-x.il)
 				mk("mirador_tache_fin_timestamp_seconds", func(int) float64 { return float64(fin.Unix()) }, "source", x.src, "tache", x.nom)
 				mk("mirador_tache_debut_timestamp_seconds", func(int) float64 { return float64(fin.Add(-x.duree).Unix()) }, "source", x.src, "tache", x.nom)
@@ -304,7 +312,9 @@ func TestDemoInterface(t *testing.T) {
 				mk("mirador_tache_vm", func(int) float64 { return vm.ok }, "source", "pve", "tache", "vzdump", "vm", vm.id, "type", vm.typ, "nom", vm.nom)
 				mk("mirador_tache_vm_duree_secondes", func(int) float64 { return vm.duree }, "source", "pve", "tache", "vzdump", "vm", vm.id)
 				if vm.go_ > 0 {
-					mk("mirador_tache_vm_octets", func(int) float64 { return vm.go_ * (1 << 30) }, "source", "pve", "tache", "vzdump", "vm", vm.id)
+					mk("mirador_tache_vm_octets", func(int) float64 { return vm.go_ * 8 * (1 << 30) }, "source", "pve", "tache", "vzdump", "vm", vm.id)
+					mk("mirador_tache_vm_envoye_octets", func(int) float64 { return vm.go_ * (1 << 30) }, "source", "pve", "tache", "vzdump", "vm", vm.id)
+					mk("mirador_tache_vm_total_octets", func(int) float64 { return vm.go_ * 8 * (1 << 30) }, "source", "pve", "tache", "vzdump", "vm", vm.id)
 				}
 				if vm.msg != "" {
 					mk("mirador_tache_vm_message", un, "source", "pve", "tache", "vzdump", "vm", vm.id, "message", vm.msg)
@@ -582,6 +592,7 @@ func TestDemoInterface(t *testing.T) {
 		p := now.Add(-49*time.Hour - time.Duration(j)*24*time.Hour)
 		_, _ = s.db.Exec(`INSERT INTO taches_executions(cle, fin, debut, code) VALUES ('ping|demo', ?, ?, 0)`, p.Unix(), p.Add(-time.Hour).Unix())
 	}
+	_, _ = s.db.Exec(`INSERT INTO taches_executions(cle, fin, debut, code) VALUES ('pve1|systemd|sauvegarde-restic', ?, ?, 0)`, now.Add(-5*time.Hour).Unix(), now.Add(-5*time.Hour-42*time.Minute).Unix())
 	_, _ = s.db.Exec(`INSERT INTO taches(cle, nom, source, machine, periode, marge, gravite, jeton, cree_le, debut, fin, code) VALUES
 		('ping|demo', 'Sauvegarde NAS (Hyper Backup)', 'ping', 'nas-backup', 86400, 3600, 'warning', 'x', ?, ?, ?, 0)`,
 		now.Add(-10*24*time.Hour).Unix(), now.Add(-50*time.Hour).Unix(), now.Add(-49*time.Hour).Unix())

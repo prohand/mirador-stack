@@ -1064,7 +1064,6 @@
   "Tous les pare-feu": "All firewalls",
   "Tous les pays": "All countries",
   "tout afficher": "show all",
-  "Tout cocher": "Select all",
   "tout est fermé": "everything is closed",
   "Tout le monde peut écrire dans /tmp, /var/tmp et /dev/shm : c'est là qu'un pirate dépose ses programmes. Regarder qui l'a lancé (« ps -ef », « systemctl status PID »), et ce que c'est. Un outil de développement ou une AppImage le font aussi : « C'est voulu ».": "Everyone can write to /tmp, /var/tmp and /dev/shm: that is where an attacker drops their programs. Look at who started it (“ps -ef”, “systemctl status PID”), and what it is. A development tool or an AppImage does it too: “This is intended”.",
   "toutes les commandes": "all commands",

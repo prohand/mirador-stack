@@ -1889,6 +1889,22 @@ Pour ne pas chercher ces bases, ajoutez `MIRADOR_BASES_FICHIERS=non` dans le mê
 Ce chapitre explique d'où viennent les sauvegardes que Mirador affiche et comment savoir si une copie existe ailleurs. Il
 vous aide aussi à préparer l'arrêt d'une machine, ou celui de tout le site.
 
+<a id="sauvegardes-detectees"></a>
+### Suivre les sauvegardes détectées
+
+Mirador reconnaît vos sauvegardes tout seul et les propose en bas de la page Sauvegardes. Tant que vous ne les suivez pas,
+elles ne préviennent de rien. « Suivre » règle la fréquence attendue et la marge. Pour aller plus vite, cochez-en plusieurs
+puis « Suivre la sélection » : elles sont alors attendues chaque jour, avec 2 heures de marge. « Ignorer » est dans « ⋯ ».
+
+- **Déjà couvertes** : une sauvegarde Proxmox vers votre PBS est vue deux fois, par Proxmox VE et par PBS. Si vous suivez celle
+  de Proxmox VE, les copies reçues par PBS pendant ce temps sont rangées à part. Une copie PBS en échec reste proposée si
+  Proxmox la dit réussie.
+- **VM supprimées** : une VM absente de Proxmox, sans sauvegarde depuis 36 heures, n'est plus proposée.
+
+La colonne Taille montre ce qui a été envoyé, puis la taille totale des VM : « 8,7 Go / 69,6 Go ». Il faut pour cela un agent à
+jour sur vos nœuds Proxmox VE. Cliquez sur les petits carrés pour voir la date, la durée et la raison de chacun : orange veut
+dire bien plus long que d'habitude.
+
 <a id="hors-site"></a>
 ### Copie hors du site
 

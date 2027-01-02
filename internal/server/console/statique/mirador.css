@@ -7759,3 +7759,43 @@ main > h1:has(+ .onglets-reglages) { margin-bottom: 20px; }
 .graphe.vide + .valeurs-courbe, .graphe.vide + .survol-annotation + .valeurs-courbe { display: none; }
 @media print { .valeurs-courbe { display: none; } }
 @media (forced-colors: active) { .bulle-courbe li i { forced-color-adjust: none; } }
+
+/* Sauvegardes (SPEC § 626) : détail par VM sur toute la largeur, sous sa ligne. */
+tr.ligne-suite > td { padding-top: 0; }
+table.table-sauvegardes > tbody > tr:has(+ tr.ligne-suite) > td { border-bottom-color: transparent; }
+tr.ligne-suite[hidden] { display: none; }
+tr.ligne-suite, tr.ligne-suite:hover { background: none !important; } /* lignes alternées de « Terminal » comprises */
+tr.ligne-suite .vms-tache { margin-top: 0; }
+.grille-vms { list-style: none; margin: 8px 0 4px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 2px 24px; font-size: 13px; }
+.grille-vms li { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 5px 0; border-top: 1px solid var(--bord-doux); }
+.grille-vms li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.grille-vms li > .pastille { flex: none; }
+.grille-vms li small { display: block; }
+.grille-vms li.echec { grid-column: 1 / -1; }
+.grille-vms .cyber-coche { align-self: center; flex: none; margin: 0; }
+/* Frise cliquable : la liste des exécutions, avec la raison d'un carré orange. */
+.menu-frise { display: block; width: fit-content; }
+.menu-frise > summary.frise-tache { display: flex; width: fit-content; padding: 5px 0; margin-top: 0; border-radius: 4px; }
+.menu-frise > .frise-liste { left: auto; right: 0; }
+.frise-liste { list-style: none; margin: 0; padding: 10px 14px; min-width: 0; width: max-content; max-width: min(340px, 80vw); font-size: 12.5px; text-align: left; white-space: normal; }
+.frise-liste li { display: flex; align-items: baseline; gap: 8px; padding: 2px 0; }
+.frise-liste li i { flex: none; width: 7px; height: 11px; border-radius: 2px; background: #30A46C; }
+.frise-liste li i.er { background: #E5484D; }
+.frise-liste li i.at { background: #F5A623; }
+.defile:has(details.menu-frise[open]), .table-proposees .defile, .defile:has(> .table-proposees details.menu-action[open]) { overflow: visible; }
+#proposees:not(:has(.cyber-coche:checked)) .cyber-lot { display: none; }
+.table-proposees .menu-action-boite { left: auto; right: 0; }
+.table-proposees .menu-carte > summary { border: 1px solid var(--bord-champ); line-height: 1.25; background: var(--carte); }
+@media (max-width: 640px) {
+  table.en-cartes[data-cartes="serrees"] > tbody > tr:has(+ tr.ligne-suite) { margin-bottom: 0; border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+  table.en-cartes[data-cartes="serrees"] > tbody > tr.ligne-suite:has(> td[colspan]) { margin: 0 0 6px; padding: 0 12px 8px; border: 1px solid var(--bord); border-top: 0; border-radius: 0 0 12px 12px; }
+  table.en-cartes > tbody > tr.ligne-suite > td { display: block; text-align: left; }
+  table.en-cartes[data-cartes="serrees"] .menu-frise { display: inline-block; vertical-align: middle; margin-left: 4px; }
+  .table-proposees input.cyber-coche, .grille-vms .cyber-coche { width: 24px; height: 24px; }
+  .menu-frise > summary.frise-tache { min-height: 24px; box-sizing: border-box; }
+  table.en-cartes[data-cartes="serrees"] .menu-frise[open] { display: block; margin-left: 0; }
+  .menu-frise > .frise-liste { position: static; width: auto; max-width: none; margin-top: 4px; padding: 6px 10px; box-shadow: none; }
+}
+.menu-frise + br { display: none; } /* la frise est déjà un bloc */
+@media print { .menu-action.menu-frise { display: block !important; } .frise-liste { display: none; } }
+@media (forced-colors: active) { .frise-tache i, .frise-liste li i { forced-color-adjust: none; } }

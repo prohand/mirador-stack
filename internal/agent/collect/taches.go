@@ -43,6 +43,8 @@ func AjouterTache(b *metrics.Batch, source, nom string, debut, fin time.Time, co
 //	mirador_tache_vm{source,tache,vm,type,nom}           1 réussie, 0 en échec
 //	mirador_tache_vm_duree_secondes{source,tache,vm}
 //	mirador_tache_vm_octets{source,tache,vm}
+//	mirador_tache_vm_envoye_octets{source,tache,vm}        partie vraiment envoyée (§ 626)
+//	mirador_tache_vm_total_octets{source,tache,vm}         taille de la VM
 //	mirador_tache_vm_message{source,tache,vm,message}     1 (échec seulement)
 //	mirador_tache_erreur{source,tache,rang,message}        1 (lignes « ERROR », § 93)
 //	mirador_tache_resume{source,tache,rang,nom,valeur}     1 (tâches PBS, § 95)
@@ -64,6 +66,10 @@ func AjouterDetailSauvegarde(b *metrics.Batch, source, nom string, d *racine.Det
 		}
 		if v.Octets > 0 {
 			b.Add("mirador_tache_vm_octets", v.Octets, lv...)
+		}
+		if v.Total > 0 { // envoyé à zéro : rien n'avait changé
+			b.Add("mirador_tache_vm_envoye_octets", v.Envoye, lv...)
+			b.Add("mirador_tache_vm_total_octets", v.Total, lv...)
 		}
 		if v.Message != "" {
 			b.Add("mirador_tache_vm_message", 1, append(append([]metrics.Label{}, lv...), metrics.L("message", v.Message))...)

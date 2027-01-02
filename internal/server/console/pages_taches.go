@@ -270,7 +270,7 @@ func pucesTacheL(l i18n.Langue, r taches.Releve) []puceTache {
 			if !v.OK {
 				echecs = append(echecs, v.ID)
 			}
-			octets += v.Octets
+			octets += v.Ecrit()
 		}
 		if len(echecs) > 0 {
 			t := i18n.Tf(l, "%d en échec : %s", len(echecs), strings.Join(echecs[:min(len(echecs), 4)], ", "))
@@ -397,7 +397,7 @@ func descriptionTacheL(l i18n.Langue, source, nom string) string {
 // timerSysteme : timers livrés avec le système (rangés à part, rarement utiles).
 func timerSysteme(nom string) bool {
 	for _, p := range []string{"apt-daily", "man-db", "fstrim", "logrotate", "e2scrub", "dpkg-db-backup", "motd-news", "systemd-",
-		"plocate", "mlocate", "sysstat", "phpsessionclean", "ua-timer", "update-notifier", "fwupd", "pve-daily-update",
+		"plocate", "mlocate", "sysstat", "phpsessionclean", "ua-timer", "update-notifier", "fwupd", "pve-daily-update", "proxmox-backup-daily-update",
 		"anacron", "snapd", "apt-listbugs", "exim4-base", "certbot-renew-hook"} {
 		if strings.HasPrefix(nom, p) {
 			return true

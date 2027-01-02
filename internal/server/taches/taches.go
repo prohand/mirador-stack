@@ -74,11 +74,23 @@ func (r Releve) Taille() (float64, bool) {
 	if len(r.VMs) > 0 {
 		var o float64
 		for _, v := range r.VMs {
-			o += v.Octets
+			o += v.Ecrit()
 		}
 		return o, o > 0
 	}
 	return r.Octets, r.AvecOctets
+}
+
+// TailleVMs : taille de toutes les VM, à côté de ce qui a été envoyé (SPEC
+// § 626). Faux dès qu'une VM réussie ne la donne pas (agent pas à jour).
+func (r Releve) TailleVMs() (total float64, ok bool) {
+	for _, v := range r.VMs {
+		if v.OK && v.Total == 0 {
+			return 0, false
+		}
+		total += v.Total
+	}
+	return total, total > 0
 }
 
 // InfoReleve : un chiffre du résumé (« Place libérée » : « 1.2 GiB »).
@@ -89,7 +101,16 @@ type VMReleve struct {
 	ID, Type, Nom, Message string
 	OK                     bool
 	Duree                  time.Duration
-	Octets                 float64
+	Octets                 float64 // stable d'un jour à l'autre : sert à « taille en baisse »
+	Envoye, Total          float64 // vraiment envoyé, taille de la VM (SPEC § 626) ; Total nul : inconnus
+}
+
+// Ecrit : ce que cette sauvegarde a ajouté sur le stockage.
+func (v VMReleve) Ecrit() float64 {
+	if v.Total > 0 {
+		return v.Envoye
+	}
+	return v.Octets
 }
 
 // Affiche : nom à montrer (nom affiché s'il y en a un).

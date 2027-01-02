@@ -2422,3 +2422,27 @@ Demandes du 02/01 : une revue complète (40 défauts, dont 3 graves), puis « co
 **Pas vérifiable ici** : un vrai Windows, un vrai FreeBSD, de vrais Pangolin, vCenter, PBS, CrowdSec et mailcow, une vraie notification sur un téléphone. Plusieurs jours de marche d'affilée.
 
 **Choix gardé** : retirer Pangolin ne demande pas de code 2FA, comme Messagerie et CrowdSec.
+
+## 626. Page Sauvegardes : doublons, VM supprimées, tailles justes, suivi groupé (02/01) **[À valider]**
+
+Demandes du 02/01, capture à l'appui : « Que pourrait-on améliorer ici ? » puis « Fais les 7 » ; ensuite « Et ceci je ne sais pas ce que c'est » (`proxmox-backup-daily-update`) et « J'ai des VMs supprimées qui apparaissent encore ».
+
+**Sauvegardes détectées** (`sauvegardes_proposees.go`)
+- **Doublons** : une sauvegarde Proxmox vers un PBS est vue deux fois. La copie reçue par PBS est rangée sous « Déjà couvertes par une sauvegarde suivie » si sa VM est dans une sauvegarde Proxmox suivie et qu'elle est arrivée pendant une de ses exécutions (5 min de marge). Elle reste proposée si elle est en échec ou arrêtée alors que Proxmox dit « réussi », ou si deux VM du parc ont ce numéro. Un `vzdump 101` lancé à part, vieux de plus de 36 h, est rangé aussi si la sauvegarde suivie a réussi depuis.
+- **VM supprimées** : le contrôle du § 238 ne regardait que PBS. Il regarde aussi `vzdump 109` : un Proxmox ne sauvegarde que ses VM et celles de son cluster. Liste de VM pas lue : rien n'est caché.
+- **Noms** : « CT 200 · dns » et « Datastore principal », à la place de « backup principal:ct-200 ». Le nom technique reste la clé.
+- **Tâches du système** : `proxmox-backup-daily-update` (recherche des mises à jour de PBS) et `dpkg-db-backup` ne sont plus prises pour des sauvegardes.
+- **Plusieurs à la fois** : cases à cocher, « Suivre la sélection » (200 au plus). Réglages de départ : chaque jour, 2 h de marge ; selon le timer pour systemd. « Ignorer » passe dans « ⋯ ».
+
+**Sauvegardes suivies**
+- **Taille** : envoyé / total, par VM et en tout (« 8,7 Go / 69,6 Go »). L'agent lit dans le journal vzdump la part déjà présente sur PBS. Deux séries de plus par VM : `mirador_tache_vm_envoye_octets`, `mirador_tache_vm_total_octets`. L'alerte « Taille en baisse » compare maintenant la taille de la VM sur PBS : avant, la quantité lue, qui change d'un jour à l'autre, la faisait partir à tort.
+- **Détail par VM** : sur toute la largeur, sous la ligne, en colonnes, échecs en premier. Il suit sa ligne au tri et au filtre (`data-suite`).
+- **Carrés de l'historique** : un clic, un doigt ou Entrée donne la date, la durée et la raison (« bien plus long que d'habitude »). Aussi dans Tâches et sur la fiche d'une machine.
+
+**Coût** : agent : rien de plus à lire, le journal l'était déjà. Serveur : une lecture en moins pour le suivi, 17 ms pour 2 000 VM (mesures dans `PROGRES.md`).
+
+**Menaces** : le suivi groupé n'accepte que des tâches vraiment détectées, réservé aux administrateurs, une ligne d'audit par tâche. Aucune sauvegarde cachée en silence : les listes « déjà couvertes », « masquées » et « ignorées » restent affichées avec leur nombre.
+
+**Écarté** : demander à l'API de PBS la taille après déduplication : il faudrait un jeton.
+
+**Tests** : `TestTailleEnvoyee`, `TestCouvertePar`, `TestInviteSupprime`, `TestPageSauvegardes626`, `TestFriseRaisonOrange`, `TestTriAvecLigneDeDetail`. Journaux vzdump d'exemple écrits d'après la forme de Proxmox VE 8 et 9 ; **à confirmer sur de vraies machines**.

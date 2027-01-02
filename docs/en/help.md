@@ -1836,6 +1836,20 @@ To turn this search off, add `MIRADOR_BASES_FICHIERS=non` to the same `agent.con
 This chapter explains where the backups Mirador shows come from, and how to tell whether a copy exists somewhere else. It
 also helps you prepare for shutting down one machine, or the whole site.
 
+<a id="detected-backups"></a>
+### Track detected backups
+
+Mirador recognises your backups on its own and offers them at the bottom of the Backups page. Until you track them, they never
+alert. “Track” sets how often they are expected and the margin. To go faster, tick several of them, then “Track the
+selection”: they are then expected every day, with a 2-hour margin. “Ignore” is in “⋯”.
+
+- **Already covered**: a Proxmox backup sent to your PBS is seen twice, by Proxmox VE and by PBS. If you track the Proxmox VE
+  one, the copies PBS received meanwhile are put aside. A failed PBS copy is still offered if Proxmox says it succeeded.
+- **Deleted VMs**: a VM missing from Proxmox, with no backup for 36 hours, is no longer offered.
+
+The Size column shows what was sent, then the total size of the VMs: “8.7 GB / 69.6 GB”. This needs an up-to-date agent on your
+Proxmox VE nodes. Click the small squares to see the date, duration and reason of each one: orange means much longer than usual.
+
 <a id="hors-site"></a>
 ### Off-site copy
 
