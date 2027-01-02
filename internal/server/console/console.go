@@ -1117,7 +1117,7 @@ func (c *Console) postOuvrirModeAdmin(q *req) {
 	}
 	jusqua := q.t.Add(c.dureeModeAdmin())
 	c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.AdminJusqua = jusqua })
-	c.retour(q, vers, nil, fmt.Sprintf("mode administration ouvert jusqu'à %s", jusqua.In(fuseau.Load()).Format("15:04")))
+	c.retour(q, vers, nil, fmt.Sprintf("mode administration ouvert jusqu'à %s", heureCourte(jusqua.Unix(), q.t)))
 }
 
 // postQuitterModeAdmin : ferme le mode administration avant la fin des

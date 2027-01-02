@@ -423,7 +423,11 @@ func (c *Console) alertesEnCours(machine string) []resumeAlerte {
 		}
 		if p, ok := prises[a.ID]; ok {
 			r.Acquittee, r.AcquitteePar = true, p.Par
-			r.AcquitteeLe = time.UnixMilli(p.Le).In(loc).Format("15:04")
+			le := time.UnixMilli(p.Le).In(loc)
+			r.AcquitteeLe = le.Format("15:04")
+			if le.Format(time.DateOnly) != c.maintenant().In(loc).Format(time.DateOnly) {
+				r.AcquitteeLe = le.Format("15:04 (02/01)") // un autre jour
+			}
 			if p.Jusqua > 0 {
 				r.AcquitteeJusqua = time.UnixMilli(p.Jusqua).In(loc).Format("02/01 15:04")
 			}

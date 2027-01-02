@@ -506,7 +506,7 @@ func (c *Console) postAlerte(q *req) {
 			jusqua = q.t.Add(notif.DureeAcquittement)
 		}
 		if !jusqua.IsZero() {
-			ok = "alerte prise en charge jusqu'à " + jusqua.In(fuseau.Load()).Format("15:04") + " : ensuite, rappel si elle dure"
+			ok = "alerte prise en charge jusqu'à " + heureCourte(jusqua.Unix(), q.t) + " : ensuite, rappel si elle dure"
 		}
 		// Heure dans le fuseau de l'interface : c'est elle que la ligne
 		// d'audit écrit (relecture du 21/11 : l'audit l'écrivait en UTC).
