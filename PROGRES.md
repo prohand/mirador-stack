@@ -424,6 +424,8 @@
 - **Mail piégé** : pic de 998 à 71 Mo. **Navigateur** : Alertes, 60 mises à jour, 37 358 → 5 530 éléments ; Requêtes HTTP en direct, 95 → 23 % de processeur.
 - **Arrêts brutaux** : 80 pendant une migration (5 refus de démarrer sur 30 avant, aucun après), 27 pendant une sauvegarde, 14 en marche : aucune base ni archive abîmée.
 - **Requêtes en rafale** : 2,4 millions de demandes refusées en 5 min en plus des pages ouvertes, mémoire de 195 à 203 Mo, aucune erreur du serveur.
+- **Marche continue** : 30 min de pages ouvertes sans arrêt (19 823 réponses, 15 535 demandes en trop refusées). Mémoire de 180 à 202 Mo sans monter, 8 fils, 152 à 170 fichiers ouverts, aucune erreur. Prévue pour 70 min, coupée par un redémarrage de la machine d'essai.
+- **20 onglets ouverts sur 200 machines** : avec 300 Mo et un cœur, pages abandonnées au bout de 60 s avant, 23 à 35 s maintenant ; avec 600 Mo, 22 à 43 s avant, 6,6 à 17 s maintenant. Pour 200 machines, compter 768 Mo pour le conteneur et `GOMEMLIMIT=600MiB`.
 - **À mettre à jour** : le serveur, les agents et le collecteur. `mirador-blocage` suit l'agent s'il est déjà en version 6, sinon le relancer à la main. Recharger une fois les écrans muraux et les pages de statut déjà ouverts.
 
 ## Page Sauvegardes : doublons, VM supprimées, tailles justes, suivi groupé (SPEC § 626) **[À valider]**
